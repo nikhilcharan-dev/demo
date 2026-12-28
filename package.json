@@ -1,0 +1,39 @@
+{
+  "name": "demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-tenant payment processing with Kafka, RabbitMQ, Postgres and a rule engine",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "env": "node scripts/ensure-env.js",
+    "up": "docker compose up -d --wait",
+    "down": "docker compose --profile app down",
+    "reset": "docker compose --profile app down -v",
+    "migrate": "node --env-file=.env scripts/migrate.js",
+    "topology": "node --env-file=.env scripts/topology.js",
+    "seed": "node --env-file=.env scripts/seed.js",
+    "check": "node --env-file=.env scripts/check.js",
+    "setup": "npm run env && npm run up && npm run migrate && npm run topology && npm run seed && npm run check && npm run app",
+    "test": "node --env-file=.env --test \"tests/*.test.js\"",
+    "app": "docker compose --profile app up -d --build --wait",
+    "rules": "node --env-file=.env scripts/set-rules.js",
+    "replay": "node --env-file=.env scripts/replay-dead.js",
+    "load": "docker compose --profile app --profile load run --rm --no-deps load node scripts/load.js",
+    "crash-test": "node scripts/crash-test.js"
+  },
+  "dependencies": {
+    "@platformatic/kafka": "^2.24.0",
+    "ajv": "^8.21.0",
+    "amqplib": "^2.4.5",
+    "fastify": "^5.12.10",
+    "nodemailer": "^11.4.1",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "piscina": "^5.4.0",
+    "undici": "^8.14.1"
+  }
+}

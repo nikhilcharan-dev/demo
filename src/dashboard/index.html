@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>demo: payment flow</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f9f9f9, #0b0b0b);
+  --surface: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef);
+  --ink-2: light-dark(#666666, #9c9c9c);
+  --grid: light-dark(#e7e7e7, #303030);
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --neutral: light-dark(#8a8a8a, #7a7a7a);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 20px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.sub { color: var(--ink-2); font-size: 13px; margin: 0 0 14px; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 4px; }
+legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: 6px 12px; border-radius: 6px; color: var(--ink-2); }
+fieldset input:checked + span { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--grid); }
+fieldset input:focus-visible + span { outline: 2px solid var(--series-1); }
+#live { margin: 0 0 0 auto; color: var(--ink-2); font-size: 13px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+section { background: var(--surface); border-radius: 10px; padding: 18px 20px; grid-column: span 12; min-width: 0; }
+@media (min-width: 860px) { .half { grid-column: span 6; } .third { grid-column: span 4; } .two-thirds { grid-column: span 8; } }
+.hero { font-size: 52px; line-height: 1.1; font-weight: 600; }
+.tiles { margin: 18px 0 0; }
+.tiles div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid var(--grid); }
+.tiles dt { color: var(--ink-2); font-size: 14px; }
+.tiles dd { margin: 0; font-size: 20px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 0 0 10px; padding: 0; color: var(--ink-2); font-size: 13px; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 7px; }
+.legend b { color: var(--ink); font-weight: 600; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.key-line { width: 16px; height: 2px; border-radius: 1px; }
+.key-box { width: 10px; height: 10px; border-radius: 3px; }
+#rate { touch-action: pan-y; border-radius: 4px; }
+#rate:focus-visible, .scroll:focus-visible { outline: 2px solid var(--series-1); outline-offset: 4px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot { position: relative; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: 0 2px 12px rgb(0 0 0 / .18), 0 0 0 1px var(--grid); white-space: nowrap; z-index: 1; }
+#split-tip { top: auto; bottom: calc(100% + 6px); }
+.tip i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.tip b { font-weight: 600; margin-right: 6px; }
+.tip span { color: var(--ink-2); }
+.split { display: flex; gap: 2px; height: 28px; }
+.split div { min-width: 3px; border-radius: 4px; padding: 0 8px; font-size: 13px; line-height: 28px; color: #fff; white-space: nowrap; }
+.split div:hover { filter: brightness(1.12); }
+.split div:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.split [hidden] { display: none; }
+.split .on-light { color: #0b0b0b; }
+.bars { display: grid; grid-template-columns: max-content 1fr; gap: 12px 14px; align-items: center; margin: 0; }
+.bars dt { font-size: 14px; }
+.bars dd { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bars i { height: 16px; background: var(--series-1); border-radius: 0 4px 4px 0; transition: width .4s; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; text-transform: capitalize; }
+tr:last-child td { border-bottom: 0; }
+.stale .grid { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .bars i { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>demo: payment flow</h1>
+    <fieldset id="filter"><legend>Tenant</legend></fieldset>
+    <p id="live"><span id="state" role="status">Connecting</span><span id="time"></span></p>
+  </header>
+
+  <div class="grid">
+    <section class="third">
+      <h2>Payments stored</h2>
+      <div class="hero" id="total">0</div>
+      <dl class="tiles">
+        <div><dt>In Kafka, not stored yet</dt><dd id="queued">0</dd></div>
+        <div><dt>Need a person</dt><dd id="reviews">0</dd></div>
+        <div><dt>Set aside, not processed</dt><dd id="dead">0</dd></div>
+      </dl>
+    </section>
+
+    <section class="two-thirds">
+      <h2>Payments per second</h2>
+      <p class="sub">Last two minutes</p>
+      <ul class="legend" id="rate-legend"></ul>
+      <div class="plot" id="rate" tabindex="0" role="img" aria-label="Payments per second"></div>
+      <p class="hidden" id="reading" aria-live="polite"></p>
+    </section>
+
+    <section class="half">
+      <h2>Where payments are waiting</h2>
+      <p class="sub">Payments at each step, in the order they happen</p>
+      <dl class="bars" id="waiting"></dl>
+    </section>
+
+    <section class="half">
+      <h2>Payment status</h2>
+      <p class="sub">Share of stored payments</p>
+      <ul class="legend" id="split-legend"></ul>
+      <p class="sub" id="no-payments" hidden>No payments yet</p>
+      <div class="plot"><div class="split" id="split" role="group" aria-label="Share of stored payments by status"></div><div class="tip" id="split-tip" hidden></div></div>
+    </section>
+
+    <section>
+      <h2>By tenant</h2>
+      <p class="sub">The same numbers as a table</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Payments by tenant"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const full = new Intl.NumberFormat('en-IN');
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const WINDOW = 120;
+
+const LINES = [
+  { name: 'Stored', color: 'var(--series-1)', read: (t) => t.received + t.pending + t.success + t.failed },
+  { name: 'Settled', color: 'var(--series-2)', read: (t) => t.success + t.failed },
+  { name: 'Emails sent', color: 'var(--series-3)', read: (t) => t.emails },
+];
+const STATUSES = [
+  { name: 'Success', color: 'var(--good)', read: (t) => t.success },
+  { name: 'Pending', color: 'var(--warning)', read: (t) => t.pending, onLight: true },
+  { name: 'Failed', color: 'var(--critical)', read: (t) => t.failed },
+  { name: 'Not charged yet', color: 'var(--neutral)', read: (t) => t.received },
+];
+const STEPS = [
+  { name: 'Charge', read: (t) => t.received },
+  { name: 'Bank confirmation', read: (t) => t.pending },
+  { name: 'Subscription', read: (t) => t.success - t.subscriptions },
+  { name: 'Invoice', read: (t) => t.subscriptions - t.invoices },
+  { name: 'Invoice email', read: (t) => t.invoices - t.invoiceEmails },
+];
+const COLUMNS = [
+  ['Tenant', (t) => t.slug], ['Payments', LINES[0].read], ['Success', (t) => t.success], ['Pending', (t) => t.pending],
+  ['Failed', (t) => t.failed], ['Subscriptions', (t) => t.subscriptions], ['Invoices', (t) => t.invoices],
+  ['Emails', (t) => t.emails], ['Need a person', (t) => t.reviews],
+];
+
+const history = [];
+let tenant = 'all';
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const svg = (tag, attributes = {}, text) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const key = (kind, color) => {
+  const node = el('i', { className: kind });
+  node.style.background = color;
+  return node;
+};
+
+/** Adds up the chosen tenants into one record. */
+function pick(sample) {
+  const sum = {};
+  for (const row of sample.tenants) {
+    if (tenant !== 'all' && row.slug !== tenant) continue;
+    for (const [name, value] of Object.entries(row)) if (typeof value === 'number') sum[name] = (sum[name] ?? 0) + value;
+  }
+  return sum;
+}
+
+function rates() {
+  const points = [];
+  for (let i = 1; i < history.length; i++) {
+    const seconds = (history[i].at - history[i - 1].at) / 1000;
+    const [before, after] = [pick(history[i - 1]), pick(history[i])];
+    points.push({ at: history[i].at, values: LINES.map((line) => Math.max(0, Math.round((line.read(after) - line.read(before)) / seconds))) });
+  }
+  return points;
+}
+
+function niceMax(value) {
+  const step = 10 ** Math.floor(Math.log10(Math.max(value, 10)));
+  return [1, 2, 4, 5, 10].map((n) => n * step).find((n) => n >= value);
+}
+
+let cursor = null; // Seconds before now, or null when nothing is selected.
+function drawRates() {
+  const plot = $('rate');
+  const points = rates();
+  const width = plot.clientWidth;
+  const [height, left, bottom, top] = [220, 44, 24, 8];
+  const now = history.at(-1).at;
+  const max = niceMax(Math.max(10, ...points.flatMap((p) => p.values)));
+  const x = (at) => width - 8 - ((now - at) / 1000 / WINDOW) * (width - left - 8);
+  const y = (value) => top + (1 - value / max) * (height - top - bottom);
+  const root = svg('svg', { height, 'aria-hidden': true });
+  const label = max >= 10000 ? compact : full;
+  for (const value of [0, max / 2, max]) {
+    root.append(svg('line', { x1: left, x2: width, y1: y(value), y2: y(value), stroke: 'var(--grid)' }));
+    root.append(svg('text', { x: left - 8, y: y(value) + 4, 'text-anchor': 'end' }, label.format(value)));
+  }
+  for (const [ago, text, anchor] of [[120, '2 min ago', 'start'], [60, '1 min ago', 'middle'], [0, 'Now', 'end']]) {
+    root.append(svg('text', { x: x(now - ago * 1000), y: height - 4, 'text-anchor': anchor }, text));
+  }
+  LINES.forEach((line, i) => {
+    if (points.length < 2) return;
+    root.append(svg('polyline', { points: points.map((p) => `${x(p.at).toFixed(1)},${y(p.values[i]).toFixed(1)}`).join(' '), fill: 'none', stroke: line.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  });
+  plot.replaceChildren(root);
+  const latest = points.at(-1);
+  LINES.forEach((line, i) => { $('rate-legend').children[i].lastChild.textContent = full.format(latest?.values[i] ?? 0); });
+  plot.setAttribute('aria-label', `Payments per second now: ${describe(latest)}. Use the left and right arrow keys to read earlier values.`);
+  plot.toCursor = (px) => Math.max(0, ((width - 8 - px) / (width - left - 8)) * WINDOW);
+  if (cursor === null || !latest) return;
+  const point = nearest(points, now);
+  const px = x(point.at);
+  root.append(svg('line', { x1: px, x2: px, y1: top, y2: height - bottom, stroke: 'var(--ink-2)' }));
+  LINES.forEach((line, i) => root.append(svg('circle', { cx: px, cy: y(point.values[i]), r: 4, fill: line.color, stroke: 'var(--surface)', 'stroke-width': 2 })));
+  const tip = el('div', { className: 'tip' }, el('span', { textContent: new Date(point.at).toLocaleTimeString() }),
+    ...LINES.map((line, i) => el('div', {}, key('key-line', line.color), el('b', { textContent: full.format(point.values[i]) }), el('span', { textContent: line.name }))));
+  plot.append(tip);
+  tip.style.left = `${px + 12 + tip.offsetWidth > width ? Math.max(0, px - 12 - tip.offsetWidth) : px + 12}px`;
+}
+
+const describe = (point) => LINES.map((line, i) => `${line.name} ${full.format(point?.values[i] ?? 0)}`).join(', ');
+const nearest = (points, now) => points.reduce((best, p) =>
+  (Math.abs((now - p.at) / 1000 - cursor) < Math.abs((now - best.at) / 1000 - cursor) ? p : best));
+
+let shownPart = null;
+function drawSplit(sum) {
+  const total = LINES[0].read(sum) || 0;
+  const bar = $('split');
+  $('no-payments').hidden = total > 0;
+  // The parts are kept between updates, so keyboard focus stays where it is.
+  if (bar.children.length === 0) {
+    for (const status of STATUSES) {
+      const part = el('div', { tabIndex: 0, className: status.onLight ? 'on-light' : '' });
+      part.setAttribute('role', 'img');
+      part.style.background = status.color;
+      const show = () => { shownPart = part; drawSplitTip(); };
+      const hide = () => { if (shownPart === part && document.activeElement !== part) shownPart = null; drawSplitTip(); };
+      part.addEventListener('pointerenter', show);
+      part.addEventListener('pointerleave', hide);
+      part.addEventListener('focus', show);
+      part.addEventListener('blur', () => { shownPart = null; drawSplitTip(); });
+      bar.append(part);
+    }
+  }
+  STATUSES.forEach((status, i) => {
+    const value = status.read(sum);
+    const share = total ? `${((value / total) * 100).toFixed(value / total < 0.01 ? 2 : 0)}%` : '0%';
+    const part = bar.children[i];
+    part.hidden = !value;
+    part.style.flex = `${value || 0} 1 0`;
+    part.setAttribute('aria-label', `${status.name}: ${full.format(value || 0)}, ${share}`);
+    Object.assign(part.dataset, { share, value: full.format(value || 0), name: status.name });
+    part.textContent = '';
+  });
+  // Print a share only where it fits.
+  const widths = [...bar.children].map((part) => part.getBoundingClientRect().width);
+  widths.forEach((width, i) => {
+    bar.children[i].style.padding = width < 48 ? '0' : '';
+    if (width >= 48) bar.children[i].textContent = bar.children[i].dataset.share;
+  });
+  drawSplitTip();
+}
+
+function drawSplitTip() {
+  const tip = $('split-tip');
+  tip.hidden = !shownPart || shownPart.hidden;
+  if (tip.hidden) return;
+  const { value, share, name } = shownPart.dataset;
+  tip.replaceChildren(key('key-line', shownPart.style.background), el('b', { textContent: value }), el('span', { textContent: `${name}, ${share}` }));
+  const room = $('split').clientWidth - tip.offsetWidth;
+  tip.style.left = `${Math.max(0, Math.min(room, shownPart.offsetLeft))}px`;
+}
+
+function drawWaiting(sum) {
+  const values = STEPS.map((step) => Math.max(0, step.read(sum) || 0));
+  const max = Math.max(...values, 1);
+  const list = $('waiting');
+  if (list.children.length === 0) {
+    for (const step of STEPS) list.append(el('dt', { textContent: step.name }), el('dd', {}, el('i'), el('span')));
+  }
+  values.forEach((value, i) => {
+    const row = list.children[i * 2 + 1];
+    row.firstChild.style.width = `calc((100% - 80px) * ${value / max})`;
+    row.lastChild.textContent = full.format(value);
+  });
+}
+
+function draw() {
+  if (history.length === 0) return;
+  const latest = history.at(-1);
+  const sum = pick(latest);
+  $('total').textContent = full.format(LINES[0].read(sum));
+  $('queued').textContent = full.format(latest.queued);
+  $('dead').textContent = full.format(latest.dead);
+  $('reviews').textContent = full.format(sum.reviews);
+  drawRates();
+  drawSplit(sum);
+  drawWaiting(sum);
+  const shown = latest.tenants.filter((row) => tenant === 'all' || row.slug === tenant);
+  $('rows').replaceChildren(...shown.map((row) => el('tr', {}, ...COLUMNS.map(([, read]) => {
+    const value = read(row);
+    return el('td', { textContent: typeof value === 'number' ? full.format(value) : value });
+  }))));
+}
+
+function drawFilter() {
+  const names = ['all', ...history.at(-1).tenants.map((row) => row.slug)];
+  if ($('filter').querySelectorAll('input').length === names.length) return;
+  $('filter').querySelectorAll('label').forEach((node) => node.remove());
+  for (const name of names) {
+    const input = el('input', { type: 'radio', name: 'tenant', value: name, checked: name === tenant });
+    input.addEventListener('change', () => { tenant = name; draw(); });
+    $('filter').append(el('label', {}, input, el('span', { textContent: name === 'all' ? 'All tenants' : name[0].toUpperCase() + name.slice(1) })));
+  }
+}
+
+$('columns').append(...COLUMNS.map(([name]) => el('th', { scope: 'col', textContent: name })));
+$('rate-legend').append(...LINES.map((line) => el('li', {}, key('key-line', line.color), line.name, el('b'))));
+$('split-legend').append(...STATUSES.map((status) => el('li', {}, key('key-box', status.color), status.name)));
+const select = (value) => { cursor = value; if (history.length) drawRates(); };
+const point = (event) => select($('rate').toCursor?.(event.clientX - $('rate').getBoundingClientRect().left) ?? null);
+$('rate').addEventListener('pointerdown', point);
+$('rate').addEventListener('pointermove', point);
+// A finger that lifts also "leaves": keep the reading until the next touch elsewhere.
+$('rate').addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') select(null); });
+// composedPath, because redrawing has already removed the element that was touched.
+document.addEventListener('pointerdown', (event) => { if (!event.composedPath().includes($('rate'))) select(null); });
+$('rate').addEventListener('blur', () => select(null));
+$('rate').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') return select(null);
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  const points = rates();
+  if (!step || points.length === 0) return;
+  event.preventDefault();
+  const now = history.at(-1).at;
+  const from = cursor === null ? points.length - (step < 0 ? 0 : 1) : points.indexOf(points.find((p) => p.at === nearest(points, now).at));
+  const next = points[Math.max(0, Math.min(points.length - 1, from + step))];
+  select((now - next.at) / 1000);
+  $('reading').textContent = `${new Date(next.at).toLocaleTimeString()}: ${describe(next)}`;
+});
+addEventListener('resize', draw);
+
+// Screen readers hear a change of state, not every update.
+const state = (text, stale, time = '') => {
+  if ($('state').textContent !== text) $('state').textContent = text;
+  $('time').textContent = time;
+  document.body.classList.toggle('stale', stale);
+};
+const source = new EventSource('/events');
+source.onmessage = ({ data }) => {
+  const sample = JSON.parse(data);
+  if (sample.at === history.at(-1)?.at) return;
+  history.push(sample);
+  while (sample.at - history[0].at > WINDOW * 1000) history.shift();
+  drawFilter();
+  draw();
+  state('Live', false, `, updated ${new Date(sample.at).toLocaleTimeString()}`);
+};
+source.addEventListener('unavailable', () => state('A service is not answering, showing the last numbers', true));
+source.onerror = () => state('Connection lost, trying again', true);
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+Date: 2026-12-28 19:03 +0530
+Machine: Intel Core i5-1240P laptop, 12 cores, 16 threads, 15.7 GB. Docker 28.0.4 has 16 CPUs and 7.6 GB.
+Everything runs on this one machine, including the load generator, gateway simulator and counting mail server.
+Settings: API 2 processes, worker 4, mailer 4, 256 MB heap each, 24 Kafka partitions, gateway latency about 20 ms. Clean database.
+
+Run load-e0dad043: 1,00,000 payments over 3000 connections
+[2.5 s] kill the workers without warning
+[3.4 s] start the workers
+[4.5 s] kill the API without warning
+[5.6 s] start the API
+[8.9 s] restart Kafka
+[14.3 s] restart RabbitMQ
+[18.4 s] restart Postgres
+Accepted 100000 in 20.1 s (4986/s), latency p50 177 ms, p99 4414 ms, retries {"503":3000,"ECONNRESET":1907,"UND_ERR_SOCKET":1093,"ECONNREFUSED":1874,"ENOTFOUND":1}
+[22.5 s] kill the workers again
+[23.3 s] start the workers
+[27.8 s] all faults done, waiting for the load test
+Seconds from the first request: stored 41.4, charged 51.1, invoiced 61.5, emailed 98.8
+{"payments":100000,"received":0,"pending":0,"success":87935,"failed":12065,"subscriptions":87935,"invoices":87935,"invoiceEmails":87935,"failedEmails":12065}
+PASS  every accepted request has one payment
+PASS  every payment reached success or failure
+PASS  every success has one subscription, invoice and email
+PASS  every failure has one email and nothing else
+PASS  invoice numbers have no gaps or repeats
+PASS  no job is left in the outbox
+
+Emails received by the mail server: 102128, different ones: 102056, sent more than once: 72
+Charges repeated with the same idempotency key, so not billed twice: 1232
+Webhooks delivered: 9952, given up: 0
+Messages in RabbitMQ dead queues: 0
+Messages in payments.dead: 0

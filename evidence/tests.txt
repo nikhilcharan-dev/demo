@@ -1,0 +1,56 @@
+Date: 2026-12-28 19:32 +0530
+Machine: Intel Core i5-1240P laptop, 12 cores, 16 threads, 15.7 GB. Docker 28.0.4 has 16 CPUs and 7.6 GB.
+Everything runs on this one machine, including the load generator, gateway simulator and counting mail server.
+Settings: Clean database, default settings, emails to the Mailpit test inbox. Command: npm test
+
+PASS a tenant sees its own payment, and another tenant does not (96.0071ms)
+PASS the API sees nothing without a tenant, even on a reused connection (11.0627ms)
+PASS the API cannot change a payment (12.2724ms)
+PASS an API key finds only its own tenant (9.1242ms)
+PASS a repeated payment is stored once (3.3814ms)
+PASS one subscription per payment, and never under another tenant (35.0931ms)
+PASS success: subscription, invoice and one email with a PDF (734.4392ms)
+PASS failure: marked failed, customer told, no subscription or invoice (370.8459ms)
+PASS pending: waits, then the webhook completes it (5320.1096ms)
+PASS pending without a webhook: the recheck completes it (11113.2254ms)
+PASS repeats: twenty identical requests make one payment, one invoice and one email (1354.9731ms)
+PASS a reused key with different details keeps the first request and is flagged (286.4964ms)
+PASS late webhooks: ignored after success, reviewed after failure (436.8617ms)
+PASS webhooks: wrong secret, wrong tenant, old timestamp and bad events are refused (16.4115ms)
+PASS one tenant cannot read or change the payment of another (1681.1914ms)
+PASS bad requests are refused with a clear reason (13.8716ms)
+PASS merged messages: all handled once, only the failed job is retried, all acknowledged (1352.2558ms)
+PASS one record that Postgres refuses does not take the merged others with it (101.7217ms)
+PASS an outage holds the message and repeats the work until the service is back (641.1387ms)
+PASS a message that is not JSON goes to the dead queue and the next one is handled (82.3838ms)
+PASS a consumer that fails gives its messages back (84.6923ms)
+PASS every message arrives, in order for each payment (1276.7547ms)
+PASS a job reaches its own queue only (498.2051ms)
+PASS a rejected job lands in the dead queue (92.0333ms)
+PASS a retried job waits, then returns to its own queue (1087.5467ms)
+PASS rules: every matching rule adds its jobs once (2.6145ms)
+PASS rules: anything outside the fixed lists is refused (0.6892ms)
+PASS transitions: success is final, and a late success after a failure is reviewed (0.415ms)
+PASS payment IDs: stable per tenant and key, and valid UUIDs (1.3874ms)
+PASS webhook signatures: tampered, replayed and malformed ones fail (1.0579ms)
+PASS rate limit: a burst up to the limit, then the steady rate, per tenant (0.5403ms)
+PASS failed jobs wait longer each time, then go to the dead queue (0.8137ms)
+PASS an outage uses up no attempts, and a refusal after it still gets all of them (0.5418ms)
+PASS one bad record is set aside and the others are handled (1.5615ms)
+PASS tenant cache: guessed keys cannot push out a real tenant, even while Postgres is down (114.6134ms)
+PASS messages: control characters are refused before they reach Postgres (1.0615ms)
+PASS errors: outages are repeated, bad data is not (0.1846ms)
+PASS batching: merges, splits and keeps every item (101.6899ms)
+PASS money: whole minor units, shown in the right currency (17.3628ms)
+PASS a batch that is processed twice stores each payment and queues each charge once (552.9066ms)
+PASS two different requests with one key in the same batch: one is kept, and it is reviewed (32.5457ms)
+PASS events: repeated and mixed ones queue one job, and unknown payments are rejected (49.4827ms)
+PASS a tenant with broken or no rules keeps its status, is reviewed, and does not stop others (77.5615ms)
+PASS a paid customer is never skipped in silence: a missing plan is a failed job (51.8886ms)
+PASS invoice numbers: no gaps or repeats with eight workers, and a missing counter is created (305.9688ms)
+tests 45
+pass 45
+fail 0
+cancelled 0
+skipped 0
+duration_ms 21584.0986

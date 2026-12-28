@@ -1,0 +1,35 @@
+Date: 2026-12-28 19:31 +0530
+Machine: Intel Core i5-1240P laptop, 12 cores, 16 threads, 15.7 GB. Docker 28.0.4 has 16 CPUs and 7.6 GB.
+Everything runs on this one machine, including the load generator, gateway simulator and counting mail server.
+Settings: 30,000 payments over 1,000 connections, one run per setup, API 2 processes unless stated. Data was kept between runs.
+
+== 1 worker and 1 mailer containers, each 1 process and at most 1 CPU
+Accepted 30000 in 2.8 s (10838/s), latency p50 72 ms, p99 342 ms, retries {}
+Seconds from the first request: stored 5.2, charged 10.9, invoiced 20.7, emailed 74.9
+6 of 6 checks passed
+== 2 worker and 2 mailer containers, each 1 process and at most 1 CPU
+Accepted 30000 in 3.8 s (7893/s), latency p50 107 ms, p99 365 ms, retries {}
+Seconds from the first request: stored 4.4, charged 7.8, invoiced 18.7, emailed 44.9
+6 of 6 checks passed
+== 4 worker and 4 mailer containers, each 1 process and at most 1 CPU
+Accepted 30000 in 4.6 s (6509/s), latency p50 133 ms, p99 324 ms, retries {}
+Seconds from the first request: stored 5.2, charged 7.3, invoiced 18.3, emailed 31.5
+6 of 6 checks passed
+== 1 worker and 1 mailer containers, each 4 processes, no CPU limit
+Accepted 30000 in 5.2 s (5737/s), latency p50 137 ms, p99 505 ms, retries {}
+Seconds from the first request: stored 5.8, charged 7.9, invoiced 17.9, emailed 22.3
+6 of 6 checks passed
+== 2 worker and 2 mailer containers, each 4 processes, no CPU limit
+Accepted 30000 in 5.7 s (5235/s), latency p50 158 ms, p99 406 ms, retries {}
+Seconds from the first request: stored 6.0, charged 10.1, invoiced 20.6, emailed 26.0
+6 of 6 checks passed
+== The whole app in one container and one process (ROLES=all), at most 1 CPU and 512 MB
+Accepted 30000 in 8.8 s (3422/s), latency p50 272 ms, p99 589 ms, retries {}
+Seconds from the first request: stored 11.2, charged 21.9, invoiced 32.6, emailed 113.0
+6 of 6 checks passed
+
+How to read this
+- Emails are the heaviest work, so "emailed" shows scaling best: 74.9, 44.9 and 31.5 s with 1, 2 and 4 containers of 1 CPU each.
+- "invoiced" cannot go much below 10 to 18 s here. About 1% of the simulated payments never send a webhook, and the recheck waits 10 s before asking.
+- Twice the default workers was not faster (26.0 s against 22.3 s). In the 10 lakh run everything together used 12.8 of the 16 CPU threads on average while payments were processed, and up to 14.8, so this one machine is most likely the limit. More machines were not tested.
+- Each setup ran once, so small differences mean little.
