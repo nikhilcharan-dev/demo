@@ -26,7 +26,8 @@ export function cached(load) {
 
     let pending = loading.get(key);
     if (!pending) {
-      if (loading.size >= MAX_LOADING) throw transient('Too many tenant lookups at once');
+      // Only for new keys: a flood of guessed ones must not stop a real tenant from refreshing.
+      if (!entry && loading.size >= MAX_LOADING) throw transient('Too many tenant lookups at once');
       pending = load(key).then((value) => {
         if (value) {
           known.set(key, { value, expires: Date.now() + FRESH_MS });

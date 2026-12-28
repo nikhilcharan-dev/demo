@@ -188,11 +188,11 @@ export async function runApi({ signal, processes }) {
     if (!signal.aborted) await once(signal, 'abort');
   } finally {
     // Stop accepting, let running requests finish, then close Kafka and Postgres.
-    const closed = sockets.map((socket) => new Promise((resolve) => { socket.close(resolve); }));
+    const closed = [app.server, ...sockets].map((socket) => new Promise((resolve) => { socket.close(resolve); }));
     const idle = setInterval(() => app.server.closeIdleConnections(), 100);
-    await Promise.race([Promise.all(closed), sleep(10_000)]);
+    await Promise.race([Promise.all(closed), sleep(10_000, null, { ref: false })]);
     clearInterval(idle);
-    app.server.closeAllConnections();
+    app.server.closeAllConnections(); // Only what is still open after the time limit.
     await app.close();
   }
 }

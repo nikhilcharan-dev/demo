@@ -52,7 +52,7 @@ try {
     for await (const batch of stream) {
       const end = left.get(batch.partition);
       const messages = batch.messages.filter((message) => end !== undefined && message.offset < end).map((message) => JSON.parse(message.value));
-      // A message that was not even valid JSON is kept as text and cannot work the second time.
+      // A message that was not even a JSON object is kept as text and cannot work the second time.
       const usable = messages.filter(({ value }) => typeof value === 'object');
       malformed += messages.length - usable.length;
       for (const topic of new Set(usable.map((message) => message.topic))) {

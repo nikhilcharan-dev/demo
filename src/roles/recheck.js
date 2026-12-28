@@ -35,15 +35,17 @@ export async function runRecheck({ pool, producer, signal }) {
       const { rows } = await retryTransient(() => pool.query({ ...TAKE, values: [config.pendingRecheckSeconds] }), signal, 'recheck');
       const { done, failures } = await settle(rows, (row) => gateway.find(row.paymentId));
       if (failures.length > 0) log.warn({ count: failures.length, error: failures[0].error.message }, 'recheck failed, will ask again');
-      const stuck = rows.filter((row) => row.attempts === REVIEW_AFTER);
-      if (stuck.length > 0) {
-        await retryTransient(() => pool.query({ ...REVIEW, values: [stuck.map((r) => r.tenantId), stuck.map((r) => r.paymentId)] }), signal, 'recheck');
-      }
       const settled = done.filter(({ value }) => value.status !== 'PENDING');
       if (settled.length > 0) {
         await retryTransient(() => producer.send(TOPICS.status, settled.map(({ item: { tenantId, paymentId }, value }) => ({
           key: paymentId, value: { tenantId, paymentId, source: 'recheck', ...value },
         }))), signal, 'recheck');
+      }
+      // Not only at exactly REVIEW_AFTER: a crash after TAKE would skip that one check for good.
+      const answered = new Set(settled.map(({ item }) => item));
+      const stuck = rows.filter((row) => row.attempts >= REVIEW_AFTER && !answered.has(row));
+      if (stuck.length > 0) {
+        await retryTransient(() => pool.query({ ...REVIEW, values: [stuck.map((r) => r.tenantId), stuck.map((r) => r.paymentId)] }), signal, 'recheck');
       }
       if (rows.length < 200) await sleep(1000, null, { signal }).catch(() => {});
     }

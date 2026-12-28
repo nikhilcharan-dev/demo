@@ -5,7 +5,8 @@ import { transient } from './errors.js';
 const STATUSES = new Set(['PENDING', 'SUCCESS', 'FAILED']);
 
 export function createGateway() {
-  const { origin } = new URL(config.gateway.url);
+  const { origin, pathname } = new URL(config.gateway.url);
+  const charges = `${pathname.replace(/\/+$/, '')}/charges`; // The URL may have a base path, such as /v1.
   const http = new Pool(origin, { connections: config.gateway.connections, headersTimeout: 10_000, bodyTimeout: 10_000 });
 
   async function request(options) {
@@ -24,11 +25,11 @@ export function createGateway() {
     /** The payment ID is the gateway's idempotency key, so repeating a charge cannot bill twice. */
     charge: ({ paymentId, tenantSlug, amountMinor, currency, email }) => request({
       method: 'POST',
-      path: '/charges',
+      path: charges,
       headers: { 'content-type': 'application/json', 'idempotency-key': paymentId },
       body: JSON.stringify({ paymentId, merchant: tenantSlug, amountMinor, currency, email }),
     }),
-    find: (paymentId) => request({ method: 'GET', path: `/charges/${paymentId}` }),
+    find: (paymentId) => request({ method: 'GET', path: `${charges}/${paymentId}` }),
     close: () => http.close(),
   };
 }

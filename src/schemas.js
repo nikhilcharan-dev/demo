@@ -6,7 +6,9 @@ const text = (maxLength) => ({ type: 'string', minLength: 1, maxLength });
 const line = (maxLength) => ({ ...text(maxLength), pattern: '^[^\\u0000-\\u001f\\u007f]+$' });
 const emailPart = '[^\\s@<>,;"\\u0000-\\u001f\\u007f]+';
 const email = { type: 'string', maxLength: 254, pattern: `^${emailPart}@${emailPart}$` };
-const status = { enum: ['PENDING', 'SUCCESS', 'FAILED'] };
+export const STATUSES = ['PENDING', 'SUCCESS', 'FAILED'];
+export const SOURCES = ['charge', 'webhook', 'recheck'];
+const status = { enum: STATUSES };
 
 const object = (properties, optional = []) => ({
   type: 'object',
@@ -39,7 +41,7 @@ export const isPaymentStatus = ajv.compile(object({
   paymentId: uuid,
   tenantId: uuid,
   status,
-  source: { enum: ['charge', 'webhook', 'recheck'] },
+  source: { enum: SOURCES },
   eventId: line(100),
   reason: line(300),
 }, ['eventId', 'reason']));
