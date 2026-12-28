@@ -44,6 +44,7 @@ export const config = {
     host: required('SMTP_HOST'),
     port: integer('SMTP_PORT'),
     connections: integer('SMTP_CONNECTIONS', 5),
+    apiUrl: process.env.MAIL_API_URL || 'http://127.0.0.1:8035',
     from: process.env.MAIL_FROM || 'billing@demo.example',
   },
   api: {

@@ -20,7 +20,7 @@ const COUNTS = `
   ) p on p.tenant_id = t.id
   left join (
     select tenant_id, count(*) as total, count(*) filter (where template = 'invoice') as invoice
-    from emails_sent group by tenant_id
+    from emails_sent where status = 'sent' group by tenant_id
   ) e on e.tenant_id = t.id
   order by t.slug`;
 

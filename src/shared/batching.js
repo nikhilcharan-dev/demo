@@ -32,7 +32,10 @@ export async function* mergeBatches(stream, maxItems, lingerMs) {
   }
 }
 
-/** Collects single items into one call of flush, at most maxItems or lingerMs at a time. */
+/**
+ * Collects single items into one call of flush, at most maxItems or lingerMs at a time. If flush
+ * returns a list, each caller gets the entry of its own item.
+ */
 export class Batcher {
   #items = [];
   #timer;
@@ -58,7 +61,7 @@ export class Batcher {
     this.#items = [];
     if (batch.length === 0) return;
     this.flush(batch.map((entry) => entry.item)).then(
-      () => batch.forEach((entry) => entry.resolve()),
+      (results) => batch.forEach((entry, i) => entry.resolve(Array.isArray(results) ? results[i] : undefined)),
       (error) => batch.forEach((entry) => entry.reject(error)),
     );
   }

@@ -103,6 +103,11 @@ createServer(async (req, res) => {
     const record = charges.get(req.url.slice(9));
     return record ? send(200, { status: record.status, ...reasonFor(record.status) }) : send(404, {});
   }
+  // The part of Mailpit's search API that the email worker uses.
+  if (req.method === 'GET' && req.url.startsWith('/api/v1/search?')) {
+    const id = /message-id:"([^"]+)"/.exec(new URL(req.url, 'http://sim').searchParams.get('query'))?.[1];
+    return send(200, { messages_count: mail.ids.has(hash('sha1', `<${id}>`, 'base64url')) ? 1 : 0 });
+  }
   if (req.url === '/stats') {
     return send(200, { ...stats, mail: { received: mail.received, unique: mail.ids.size, withPdf: mail.withPdf } });
   }

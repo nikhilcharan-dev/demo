@@ -49,7 +49,8 @@ export function nextStop(item, error) {
   const outage = isTransient(error);
   const count = (outage ? item.waits : item.attempt) ?? 0;
   const next = { ...item, [outage ? 'waits' : 'attempt']: count + 1, lastError: String(error.message).slice(0, 300) };
-  const delay = RETRY_DELAYS_MS[outage ? Math.min(count, RETRY_DELAYS_MS.length - 1) : count];
+  // A job that only has to wait for another worker names its own delay.
+  const delay = error.retryInMs ?? RETRY_DELAYS_MS[outage ? Math.min(count, RETRY_DELAYS_MS.length - 1) : count];
   return { exchange: delay ? exchanges.retry(delay) : exchanges.dead, item: next };
 }
 
