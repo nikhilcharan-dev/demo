@@ -161,7 +161,7 @@ This list was not used before the build. It shows the state at the end.
 - [x] Environment is running and isolated from production
 - [x] Everyone has the access they need
 - [x] Data is loaded and checked
-- [ ] Baseline is measured: no baseline exists
+- [x] Baseline is measured: the 1 lakh run (T1)
 - [x] One smoke test works end to end
 - [ ] Spending alert is on: not needed, no cloud services were used
 
