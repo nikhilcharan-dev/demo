@@ -2,10 +2,10 @@
 import {
   Consumer, ProduceAcks, Producer, stringDeserializers, stringSerializers,
 } from '@platformatic/kafka';
-import { mergeBatches } from './batching.js';
-import { config } from './config.js';
-import { isolateBadData, retryTransient, transient } from './errors.js';
-import { log } from './log.js';
+import { mergeBatches } from '../shared/batching.js';
+import { config } from '../shared/config.js';
+import { isolateBadData, retryTransient, transient } from '../shared/errors.js';
+import { log } from '../shared/log.js';
 import { TOPICS } from './topology.js';
 
 export function createProducer(options = {}) {

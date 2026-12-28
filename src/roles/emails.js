@@ -1,11 +1,11 @@
 import nodemailer from 'nodemailer';
-import { Batcher } from '../batching.js';
-import { config } from '../config.js';
-import { retryTransient } from '../errors.js';
-import { settle } from '../gateway.js';
-import { INVOICE_COLUMNS, INVOICE_JOINS, createInvoiceRenderer, toInvoice } from '../invoices.js';
-import { formatMoney } from '../money.js';
-import { consumeJobs } from '../rabbit.js';
+import { Batcher } from '../shared/batching.js';
+import { config } from '../shared/config.js';
+import { retryTransient } from '../shared/errors.js';
+import { settle } from '../services/gateway.js';
+import { INVOICE_COLUMNS, INVOICE_JOINS, createInvoiceRenderer, toInvoice } from '../invoices/invoices.js';
+import { formatMoney } from '../domain/money.js';
+import { consumeJobs } from '../services/rabbit.js';
 
 const LOAD = {
   name: 'emails-load',

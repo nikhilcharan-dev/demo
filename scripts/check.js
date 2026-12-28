@@ -1,9 +1,9 @@
 import { createConnection } from 'node:net';
 import { Admin } from '@platformatic/kafka';
 import amqp from 'amqplib';
-import { config } from '../src/config.js';
-import { createPool } from '../src/db.js';
-import { JOBS, RETRY_DELAYS_MS, TOPICS, exchangeNames } from '../src/topology.js';
+import { config } from '../src/shared/config.js';
+import { createPool } from '../src/services/db.js';
+import { JOBS, RETRY_DELAYS_MS, TOPICS, exchangeNames } from '../src/services/topology.js';
 
 const checks = {
   async Postgres() {

@@ -1,6 +1,6 @@
 import { Consumer, stringDeserializers } from '@platformatic/kafka';
-import { config } from './config.js';
-import { JOBS, TOPICS } from './topology.js';
+import { config } from '../shared/config.js';
+import { JOBS, TOPICS } from '../services/topology.js';
 
 const COUNTS = `
   select t.slug,

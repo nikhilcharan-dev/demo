@@ -1,6 +1,6 @@
-import { consumeBatches } from '../kafka.js';
-import { isPaymentRequested } from '../schemas.js';
-import { TOPICS } from '../topology.js';
+import { consumeBatches } from '../services/kafka.js';
+import { isPaymentRequested } from '../domain/schemas.js';
+import { TOPICS } from '../services/topology.js';
 
 const INPUT = `
   select * from unnest($1::uuid[], $2::uuid[], $3::text[], $4::bytea[], $5::text[], $6::text[], $7::text[],

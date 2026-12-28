@@ -1,4 +1,4 @@
-import { config } from '../src/config.js';
+import { config } from '../src/shared/config.js';
 
 /** The sample data and its published keys must never reach a real database. */
 export function assertLocalDatabase() {

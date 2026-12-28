@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import amqp from 'amqplib';
 import Fastify from 'fastify';
-import { config } from '../config.js';
-import { log } from '../log.js';
-import { createStats } from '../stats.js';
+import { config } from '../shared/config.js';
+import { log } from '../shared/log.js';
+import { createStats } from '../dashboard/stats.js';
 
 /** An operator's view across all tenants. It has no login, so it must stay on a private address. */
 export async function runDashboard({ pool, signal }) {

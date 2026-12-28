@@ -1,5 +1,5 @@
 import { Piscina } from 'piscina';
-import { transient } from './errors.js';
+import { transient } from '../shared/errors.js';
 
 /** The invoice row never changes, so the PDF is drawn when needed instead of being stored. */
 export const INVOICE_COLUMNS = `

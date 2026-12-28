@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import amqp from 'amqplib';
-import { chunk } from '../batching.js';
-import { config } from '../config.js';
-import { transaction } from '../db.js';
-import { createPublisher, exchanges } from '../rabbit.js';
-import { JOBS_PER_MESSAGE } from '../topology.js';
+import { chunk } from '../shared/batching.js';
+import { config } from '../shared/config.js';
+import { transaction } from '../services/db.js';
+import { createPublisher, exchanges } from '../services/rabbit.js';
+import { JOBS_PER_MESSAGE } from '../services/topology.js';
 
 const TAKE = {
   name: 'relay-take',

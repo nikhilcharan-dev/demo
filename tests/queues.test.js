@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import amqp from 'amqplib';
-import { config } from '../src/config.js';
-import { createQueues, exchangeNames } from '../src/topology.js';
+import { config } from '../src/shared/config.js';
+import { createQueues, exchangeNames } from '../src/services/topology.js';
 
 // Same definitions as the real queues, under a throwaway prefix and with a short delay.
 const prefix = `test.${randomUUID()}.`;

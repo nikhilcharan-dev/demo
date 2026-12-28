@@ -1,10 +1,10 @@
 // Puts dead jobs and dead Kafka messages back where they came from. Run it after fixing the cause.
 import { Consumer, stringDeserializers } from '@platformatic/kafka';
 import amqp from 'amqplib';
-import { config } from '../src/config.js';
-import { createPublisher, exchanges } from '../src/rabbit.js';
-import { createProducer } from '../src/kafka.js';
-import { JOBS, TOPICS } from '../src/topology.js';
+import { config } from '../src/shared/config.js';
+import { createPublisher, exchanges } from '../src/services/rabbit.js';
+import { createProducer } from '../src/services/kafka.js';
+import { JOBS, TOPICS } from '../src/services/topology.js';
 
 const connection = await amqp.connect(config.rabbitmq.url);
 try {

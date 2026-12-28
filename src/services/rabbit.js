@@ -1,8 +1,8 @@
 import { once } from 'node:events';
 import amqp from 'amqplib';
-import { config } from './config.js';
-import { isTransient, isolateBadData, retryTransient } from './errors.js';
-import { log } from './log.js';
+import { config } from '../shared/config.js';
+import { isTransient, isolateBadData, retryTransient } from '../shared/errors.js';
+import { log } from '../shared/log.js';
 import { RETRY_DELAYS_MS, exchangeNames } from './topology.js';
 
 const exchanges = exchangeNames();

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createPool, transaction } from '../src/db.js';
+import { createPool, transaction } from '../src/services/db.js';
 import { assertLocalDatabase } from './local-only.js';
 
 assertLocalDatabase();

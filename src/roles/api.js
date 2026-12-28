@@ -2,17 +2,17 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import Fastify from 'fastify';
-import { config } from '../config.js';
-import { asTenant, createPool } from '../db.js';
-import { isTransient } from '../errors.js';
-import { paymentIdFor, sha256 } from '../ids.js';
-import { INVOICE_COLUMNS, INVOICE_JOINS, createInvoiceRenderer, toInvoice } from '../invoices.js';
-import { createProducer } from '../kafka.js';
-import { log } from '../log.js';
-import { paymentBody, webhookBody } from '../schemas.js';
-import { createRateLimiter, createTenantLookup } from '../tenants.js';
-import { TOPICS } from '../topology.js';
-import { verify } from '../webhook-signature.js';
+import { config } from '../shared/config.js';
+import { asTenant, createPool } from '../services/db.js';
+import { isTransient } from '../shared/errors.js';
+import { paymentIdFor, sha256 } from '../domain/ids.js';
+import { INVOICE_COLUMNS, INVOICE_JOINS, createInvoiceRenderer, toInvoice } from '../invoices/invoices.js';
+import { createProducer } from '../services/kafka.js';
+import { log } from '../shared/log.js';
+import { paymentBody, webhookBody } from '../domain/schemas.js';
+import { createRateLimiter, createTenantLookup } from '../domain/tenants.js';
+import { TOPICS } from '../services/topology.js';
+import { verify } from '../domain/webhook-signature.js';
 
 const problem = (statusCode, message) => Object.assign(new Error(message), { statusCode, expose: true });
 

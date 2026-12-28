@@ -1,5 +1,5 @@
-import { consumeJobs } from '../rabbit.js';
-import { missingFrom } from '../missing.js';
+import { consumeJobs } from '../services/rabbit.js';
+import { missingFrom } from '../services/missing.js';
 
 // A repeated job inserts nothing, so it queues no second invoice either.
 const ACTIVATE = {

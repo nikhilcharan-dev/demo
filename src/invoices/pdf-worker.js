@@ -1,7 +1,7 @@
 // Runs on a worker thread, so drawing a PDF never blocks the event loop.
 import PDFDocument from 'pdfkit';
 import { move } from 'piscina';
-import { formatMoney } from './money.js';
+import { formatMoney } from '../domain/money.js';
 
 const date = (value) => new Date(value).toISOString().slice(0, 10);
 

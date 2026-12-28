@@ -1,6 +1,6 @@
-import { transaction } from '../db.js';
-import { missingFrom } from '../missing.js';
-import { consumeJobs } from '../rabbit.js';
+import { transaction } from '../services/db.js';
+import { missingFrom } from '../services/missing.js';
+import { consumeJobs } from '../services/rabbit.js';
 
 // Locking the counter first makes the next statement see every number already used, so numbers
 // have no gaps and no repeats.

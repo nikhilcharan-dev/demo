@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Batcher, chunk, mergeBatches } from '../src/batching.js';
-import { isBadData, isTransient, isolateBadData } from '../src/errors.js';
-import { paymentIdFor } from '../src/ids.js';
-import { decode } from '../src/kafka.js';
-import { formatMoney } from '../src/money.js';
-import { nextStop } from '../src/rabbit.js';
-import { compileRules, transition } from '../src/rules.js';
-import { isPaymentRequested } from '../src/schemas.js';
-import { cached, createRateLimiter } from '../src/tenants.js';
-import { sign, verify } from '../src/webhook-signature.js';
+import { Batcher, chunk, mergeBatches } from '../src/shared/batching.js';
+import { isBadData, isTransient, isolateBadData } from '../src/shared/errors.js';
+import { paymentIdFor } from '../src/domain/ids.js';
+import { decode } from '../src/services/kafka.js';
+import { formatMoney } from '../src/domain/money.js';
+import { nextStop } from '../src/services/rabbit.js';
+import { compileRules, transition } from '../src/domain/rules.js';
+import { isPaymentRequested } from '../src/domain/schemas.js';
+import { cached, createRateLimiter } from '../src/domain/tenants.js';
+import { sign, verify } from '../src/domain/webhook-signature.js';
 
 const facts = { status: 'SUCCESS', source: 'charge', planId: 'pro', amountMinor: 149900, currency: 'INR' };
 

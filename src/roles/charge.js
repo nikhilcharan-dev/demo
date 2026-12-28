@@ -1,6 +1,6 @@
-import { createGateway, settle } from '../gateway.js';
-import { consumeJobs } from '../rabbit.js';
-import { TOPICS } from '../topology.js';
+import { createGateway, settle } from '../services/gateway.js';
+import { consumeJobs } from '../services/rabbit.js';
+import { TOPICS } from '../services/topology.js';
 
 export async function runCharge({ producer, signal }) {
   const gateway = createGateway();

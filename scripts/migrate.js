@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { config } from '../src/config.js';
-import { createPool, transaction } from '../src/db.js';
+import { config } from '../src/shared/config.js';
+import { createPool, transaction } from '../src/services/db.js';
 
 const directory = new URL('../db/migrations/', import.meta.url);
 const pool = createPool('admin', { max: 1 });

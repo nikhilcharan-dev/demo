@@ -1,9 +1,9 @@
 import cluster from 'node:cluster';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { config } from './config.js';
-import { createPool } from './db.js';
-import { createProducer } from './kafka.js';
-import { log } from './log.js';
+import { config } from './shared/config.js';
+import { createPool } from './services/db.js';
+import { createProducer } from './services/kafka.js';
+import { log } from './shared/log.js';
 import { runApi } from './roles/api.js';
 import { runCharge } from './roles/charge.js';
 import { runDashboard } from './roles/dashboard.js';

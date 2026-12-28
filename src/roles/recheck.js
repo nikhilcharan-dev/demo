@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { config } from '../config.js';
-import { createGateway, settle } from '../gateway.js';
-import { retryTransient } from '../errors.js';
-import { log } from '../log.js';
-import { TOPICS } from '../topology.js';
+import { config } from '../shared/config.js';
+import { createGateway, settle } from '../services/gateway.js';
+import { retryTransient } from '../shared/errors.js';
+import { log } from '../shared/log.js';
+import { TOPICS } from '../services/topology.js';
 
 // The next check time is stored before asking, so parallel workers never ask about the same one.
 // The wait doubles each time, up to an hour.

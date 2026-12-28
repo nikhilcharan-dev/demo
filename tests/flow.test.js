@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { assertLocalDatabase } from '../scripts/local-only.js';
-import { createPool } from '../src/db.js';
-import { sign } from '../src/webhook-signature.js';
+import { createPool } from '../src/services/db.js';
+import { sign } from '../src/domain/webhook-signature.js';
 
 assertLocalDatabase();
 const API = 'http://127.0.0.1:4100';
