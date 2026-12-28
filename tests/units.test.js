@@ -174,14 +174,15 @@ test('messages: control characters are refused before they reach Postgres', () =
 });
 
 test('emails: sent once, and after a dead worker only if the mail server does not have it', async () => {
-  const attempt = async ({ state, wanted, accepted = false, sendError, searchError }) => {
+  const attempt = async ({ state, wanted, accepted: known = false, sendError, searchError }) => {
     const calls = [];
     const step = (name, result, error) => async () => { calls.push(name); if (error) throw error; return result; };
-    const failure = await sendOnce({
+    let failure = null;
+    const accepted = await sendOnce({
       wanted,
-      claim: async () => state, wasAccepted: step('ask', accepted, searchError), send: step('send', null, sendError),
-      markAsSent: step('mark'), release: step('release'),
-    }).then(() => null, (error) => error);
+      claim: async () => state, wasAccepted: step('ask', known, searchError), send: step('send', null, sendError), release: step('release'),
+    }).catch((error) => { failure = error; });
+    if (accepted) calls.push('mark');
     return { calls, failure };
   };
   assert.deepEqual((await attempt({ state: 'new' })).calls, ['send', 'mark']);

@@ -47,14 +47,18 @@ export const releaseEmail = (pool, row) => pool.query({ ...RELEASE, values: [row
  * Sends one email at most once. If an earlier worker died while sending it, the mail server is
  * asked first. When the outcome of a send is unknown the claim stays, so the next try asks too.
  * An email that is no longer wanted is not sent, but a claim left on it is still settled.
+ * Returns true when the mail server has the email, so the caller must mark it as sent.
  */
-export async function sendOnce({ wanted = true, claim, wasAccepted, send, markAsSent, release }) {
+export async function sendOnce({ wanted = true, claim, wasAccepted, send, release }) {
   const state = await claim();
   if (state === 'taken') {
     throw Object.assign(new Error('another worker may be sending this email'), { transient: true, retryInMs: 30_000 });
   }
   if (state === 'new' || !(await wasAccepted())) {
-    if (!wanted) return release();
+    if (!wanted) {
+      await release();
+      return false;
+    }
     try {
       await send();
     } catch (error) {
@@ -63,5 +67,5 @@ export async function sendOnce({ wanted = true, claim, wasAccepted, send, markAs
       throw error;
     }
   }
-  return markAsSent();
+  return true;
 }

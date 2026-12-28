@@ -56,7 +56,7 @@ export function createEmailHandler({ pool, mail, renderer, signal }) {
       attachments.push({ filename: `${invoice.number}.pdf`, content: await renderer.render(invoice), contentType: 'application/pdf' });
     }
     const messageId = `<${row.payment_id}.${row.template}@demo.example>`;
-    await limit(() => sendOnce({
+    const accepted = await limit(() => sendOnce({
       wanted,
       claim: () => claims.add(row),
       wasAccepted: () => mail.wasAccepted(messageId),
@@ -65,9 +65,10 @@ export function createEmailHandler({ pool, mail, renderer, signal }) {
         to: { name: row.customer_name, address: row.customer_email },
         messageId, subject, text, attachments,
       }),
-      markAsSent: () => sent.add(row),
       release: () => releaseEmail(pool, row),
     }));
+    // Outside the limit: waiting for Postgres must not keep the next email from being sent.
+    if (accepted) await sent.add(row);
   }
 
   return async (items) => {
