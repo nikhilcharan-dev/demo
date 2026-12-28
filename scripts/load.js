@@ -4,8 +4,10 @@ import cluster from 'node:cluster';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import amqp from 'amqplib';
 import { Pool } from 'undici';
 import { paymentIdFor } from '../src/domain/ids.js';
+import { RETRY_DELAYS_MS, exchangeNames } from '../src/services/topology.js';
 
 const { values: options } = parseArgs({ options: {
   count: { type: 'string', default: '100000' },
@@ -66,6 +68,10 @@ if (cluster.isWorker) {
 } else {
   const { createPool } = await import('../src/services/db.js');
   const db = createPool('worker', { max: 2 });
+  // Only the simulator's mail server counts every email it receives.
+  const counting = process.env.SMTP_HOST === 'simulator';
+  const mailbox = async () => (await (await fetch(`${process.env.GATEWAY_URL}/stats`)).json());
+  const before = counting ? await mailbox() : null;
   const run = `load-${randomUUID().slice(0, 8)}`;
   console.log(`Run ${run}: ${COUNT.toLocaleString('en-IN')} payments over ${options.connections} connections`);
   const started = Date.now();
@@ -88,15 +94,15 @@ if (cluster.isWorker) {
   const read = async () => (await db.query(`
     with mine as (select tenant_id, id, status from payments where idempotency_key like $1)
     select count(*)::int as payments,
-      count(*) filter (where status = 'RECEIVED')::int as received, count(*) filter (where status = 'PENDING')::int as pending,
-      count(*) filter (where status = 'SUCCESS')::int as success, count(*) filter (where status = 'FAILED')::int as failed,
+      count(*) filter (where m.status = 'RECEIVED')::int as received, count(*) filter (where m.status = 'PENDING')::int as pending,
+      count(*) filter (where m.status = 'SUCCESS')::int as success, count(*) filter (where m.status = 'FAILED')::int as failed,
       count(s.payment_id)::int as subscriptions, count(i.payment_id)::int as invoices,
       count(e.payment_id)::int as "invoiceEmails", count(f.payment_id)::int as "failedEmails"
     from mine m
     left join subscriptions s on s.tenant_id = m.tenant_id and s.payment_id = m.id
     left join invoices i on i.tenant_id = m.tenant_id and i.payment_id = m.id
-    left join emails_sent e on e.tenant_id = m.tenant_id and e.payment_id = m.id and e.template = 'invoice'
-    left join emails_sent f on f.tenant_id = m.tenant_id and f.payment_id = m.id and f.template = 'payment-failed'`, [`${run}-%`])).rows[0];
+    left join emails_sent e on e.tenant_id = m.tenant_id and e.payment_id = m.id and e.template = 'invoice' and e.status = 'sent'
+    left join emails_sent f on f.tenant_id = m.tenant_id and f.payment_id = m.id and f.template = 'payment-failed' and f.status = 'sent'`, [`${run}-%`])).rows[0];
 
   const reached = {};
   let now;
@@ -115,6 +121,21 @@ if (cluster.isWorker) {
   }
   console.log(`Seconds from the first request: ${Object.entries(reached).map(([stage, s]) => `${stage} ${s.toFixed(1)}`).join(', ')}`);
 
+  // Emails that a dead worker left behind wait up to 90 seconds before they are settled.
+  const rabbit = await amqp.connect(process.env.RABBITMQ_URL);
+  const channel = await rabbit.createChannel();
+  const emailJobsLeft = async () => {
+    const queues = await Promise.all(['email.send', ...RETRY_DELAYS_MS.map(exchangeNames().retry)].map((name) => channel.checkQueue(name)));
+    const { rows: [{ sending }] } = await db.query("select count(*)::int as sending from emails_sent where status = 'sending'");
+    return sending + queues.reduce((sum, queue) => sum + queue.messageCount, 0);
+  };
+  for (let quiet = 0; quiet < 3 && seconds() < Number(options.timeout);) {
+    quiet = await emailJobsLeft() === 0 ? quiet + 1 : 0;
+    await sleep(1000);
+  }
+  await rabbit.close();
+  console.log(`Every email job finished after ${seconds().toFixed(1)} s`);
+
   const { rows: numbering } = await db.query(`
     select t.slug, c.last_no::int as last, count(i.*)::int as invoices, count(distinct i.invoice_no)::int as different, coalesce(max(i.invoice_no), 0)::int as highest
     from tenants t join invoice_counters c on c.tenant_id = t.id left join invoices i on i.tenant_id = t.id group by t.slug, c.last_no order by t.slug`);
@@ -127,6 +148,16 @@ if (cluster.isWorker) {
     'invoice numbers have no gaps or repeats': numbering.every((t) => t.last === t.invoices && t.different === t.invoices && t.highest === t.invoices),
     'no job is left in the outbox': waiting === 0,
   };
+  if (counting) {
+    const after = await mailbox();
+    const received = after.mail.received - before.mail.received;
+    const different = after.mail.unique - before.mail.unique;
+    const { rows: [{ recorded }] } = await db.query(`select count(*)::int as recorded from emails_sent e join payments p
+      on p.tenant_id = e.tenant_id and p.id = e.payment_id where p.idempotency_key like $1 and e.status = 'sent'`, [`${run}-%`]);
+    checks['the mail server received every email exactly once'] = received === different && different === recorded;
+    console.log(`Emails recorded as sent: ${recorded}, received: ${received}, different: ${different}, received more than once: ${received - different}`);
+    console.log(`Charges repeated with the same key, so not billed twice: ${after.repeatedCharges - before.repeatedCharges}`);
+  }
   console.log(JSON.stringify(now));
   for (const [name, passed] of Object.entries(checks)) console.log(`${passed ? 'PASS' : 'FAIL'}  ${name}`);
   await db.end();

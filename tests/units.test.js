@@ -4,8 +4,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Batcher, chunk, mergeBatches } from '../src/shared/batching.js';
 import { isBadData, isTransient, isolateBadData } from '../src/shared/errors.js';
 import { paymentIdFor } from '../src/domain/ids.js';
+import { sendOnce } from '../src/services/email-claims.js';
 import { decode } from '../src/services/kafka.js';
 import { formatMoney } from '../src/domain/money.js';
+import { createLimiter } from '../src/services/mail.js';
 import { nextStop } from '../src/services/rabbit.js';
 import { compileRules, transition } from '../src/domain/rules.js';
 import { isPaymentRequested } from '../src/domain/schemas.js';
@@ -169,6 +171,49 @@ test('messages: control characters are refused before they reach Postgres', () =
     assert.equal(isPaymentRequested({ ...message, email }), false);
   }
   assert.equal(isPaymentRequested({ ...message, name: 'Asha\u0000' }), false);
+});
+
+test('emails: sent once, and after a dead worker only if the mail server does not have it', async () => {
+  const attempt = async ({ state, wanted, accepted: known = false, sendError, searchError }) => {
+    const calls = [];
+    const step = (name, result, error) => async () => { calls.push(name); if (error) throw error; return result; };
+    let failure = null;
+    const accepted = await sendOnce({
+      wanted,
+      claim: async () => state, wasAccepted: step('ask', known, searchError), send: step('send', null, sendError), release: step('release'),
+    }).catch((error) => { failure = error; });
+    if (accepted) calls.push('mark');
+    return { calls, failure };
+  };
+  assert.deepEqual((await attempt({ state: 'new' })).calls, ['send', 'mark']);
+  assert.deepEqual((await attempt({ state: 'unknown', accepted: true })).calls, ['ask', 'mark']);
+  assert.deepEqual((await attempt({ state: 'unknown' })).calls, ['ask', 'send', 'mark']);
+  // Nobody can say whether it went out: do not send.
+  assert.deepEqual((await attempt({ state: 'unknown', searchError: new Error('down') })).calls, ['ask']);
+  // No longer wanted: never send it, but do not leave the claim behind.
+  assert.deepEqual((await attempt({ state: 'unknown', wanted: false })).calls, ['ask', 'release']);
+  assert.deepEqual((await attempt({ state: 'unknown', wanted: false, accepted: true })).calls, ['ask', 'mark']);
+  // Refused: free it for the next try. No answer: keep the claim, so the next try asks first.
+  assert.deepEqual((await attempt({ state: 'new', sendError: Object.assign(new Error('no'), { responseCode: 550 }) })).calls, ['send', 'release']);
+  assert.deepEqual((await attempt({ state: 'new', sendError: Object.assign(new Error('lost'), { code: 'ESOCKET' }) })).calls, ['send']);
+  const { calls, failure } = await attempt({ state: 'taken' });
+  assert.deepEqual(calls, []);
+  assert.equal(nextStop({ paymentId: 'p', waits: 9 }, failure).exchange, 'jobs.retry.30000');
+});
+
+test('the limiter never runs more tasks than allowed and finishes them all', async () => {
+  const limit = createLimiter(3);
+  let running = 0;
+  let most = 0;
+  const results = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => limit(async () => {
+    most = Math.max(most, ++running);
+    await sleep(2);
+    running--;
+    if (i % 5 === 0) throw new Error('failed');
+    return i;
+  })));
+  assert.equal(most, 3);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 16);
 });
 
 test('errors: outages are repeated, bad data is not', () => {

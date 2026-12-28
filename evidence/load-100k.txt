@@ -1,21 +1,22 @@
-Date: 2026-12-28 19:05 +0530
+Date: 2026-12-28 20:55 +0530
 Machine: Intel Core i5-1240P laptop, 12 cores, 16 threads, 15.7 GB. Docker 28.0.4 has 16 CPUs and 7.6 GB.
 Everything runs on this one machine, including the load generator, gateway simulator and counting mail server.
-Settings: Same as crash-100k.txt, starting with the 1 lakh payments of that run already stored.
+Settings: API 2 processes, worker 4, mailer 4, 256 MB heap each, 24 Kafka partitions, gateway latency about 20 ms. The 1 lakh payments of the crash run already stored.
 
-Run load-1167e9c3: 1,00,000 payments over 3000 connections
-Accepted 100000 in 13.4 s (7454/s), latency p50 374 ms, p99 771 ms, retries {}
-Seconds from the first request: stored 13.9, charged 19.3, invoiced 30.1, emailed 67.5
-{"payments":100000,"received":0,"pending":0,"success":88034,"failed":11966,"subscriptions":88034,"invoices":88034,"invoiceEmails":88034,"failedEmails":11966}
+Run load-0898a4b5: 1,00,000 payments over 3000 connections
+Accepted 100000 in 17.9 s (5581/s), latency p50 485 ms, p99 996 ms, retries {}
+Seconds from the first request: stored 18.9, charged 26.3, invoiced 35.7, emailed 85.5
+Every email job finished after 88.6 s
+Emails recorded as sent: 100174, received: 100174, different: 100174, received more than once: 0
+Charges repeated with the same key, so not billed twice: 0
+{"payments":100000,"received":0,"pending":0,"success":87973,"failed":12027,"subscriptions":87973,"invoices":87973,"invoiceEmails":87973,"failedEmails":12027}
 PASS  every accepted request has one payment
 PASS  every payment reached success or failure
 PASS  every success has one subscription, invoice and email
 PASS  every failure has one email and nothing else
 PASS  invoice numbers have no gaps or repeats
 PASS  no job is left in the outbox
+PASS  the mail server received every email exactly once
 
-Emails received by the mail server: 101928, different ones: 101928, sent more than once: 0
-Charges repeated with the same idempotency key, so not billed twice: 0
-Webhooks delivered: 9786, given up: 0
 Messages in RabbitMQ dead queues: 0
-Messages in payments.dead: 0
+Webhooks delivered since the start: 19792, given up: 0

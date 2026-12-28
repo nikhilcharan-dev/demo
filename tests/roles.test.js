@@ -90,12 +90,13 @@ async function email({ template, status, recordFailures = 0 }) {
           customer_name: 'Asha', customer_email: 'a@example.test', amount_minor: '100', currency: 'INR', failure_reason: null,
         }] };
       }
+      if (name === 'emails-claim') return { rows: [{ tenant_id: 't', payment_id: 'p', template, taken_over: false }] };
       if (recordFailures-- > 0) throw new Error('Connection terminated unexpectedly');
       recorded.push(...values[1]);
       return { rows: [] };
     },
   };
-  const mail = { sendMail: async ({ subject }) => { sent.push(subject); } };
+  const mail = { send: async ({ subject }) => { sent.push(subject); }, wasAccepted: async () => assert.fail('nothing to ask') };
   const handle = createEmailHandler({ pool, mail, renderer: null, signal: new AbortController().signal });
   const failures = await handle([{ tenantId: 't', paymentId: 'p', template }]);
   return { sent: sent.length, recorded, failures, loadText };

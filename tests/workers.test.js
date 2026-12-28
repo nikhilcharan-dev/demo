@@ -18,6 +18,7 @@ const { createPool } = await import('../src/services/db.js');
 const { storePayments } = await import('../src/roles/intake.js');
 const { applyEvents, createRuleCache } = await import('../src/roles/rules.js');
 const { activate } = await import('../src/roles/subscriptions.js');
+const { CLAIM_SECONDS, claimEmails, markSent, releaseEmail } = await import('../src/services/email-claims.js');
 const { createInvoices } = await import('../src/roles/invoices.js');
 assertLocalDatabase();
 
@@ -116,4 +117,24 @@ test('invoice numbers: no gaps or repeats with eight workers, and a missing coun
   const { rows } = await admin.query('select invoice_no::int as no from invoices where tenant_id = $1 order by 1', [id]);
   assert.deepEqual(rows.map((row) => row.no), Array.from({ length: 400 }, (_, i) => i + 1));
   assert.equal((await jobs('email.send')).filter((job) => job.tenantId === id).length, 400);
+});
+
+test('email claims: one worker gets each email, and only an old claim can be taken over', async () => {
+  const paid = message(await tenant());
+  await storePayments(pool, [paid]);
+  const email = { tenant_id: paid.tenantId, payment_id: paid.paymentId, template: 'invoice' };
+  const claims = (await Promise.all(Array.from({ length: 8 }, () => claimEmails(pool, [email, email])))).flat();
+  assert.equal(claims.filter((state) => state === 'new').length, 1);
+  assert.equal(claims.filter((state) => state === 'taken').length, 15);
+
+  const grow = () => admin.query('update emails_sent set claimed_at = claimed_at - make_interval(secs => $1) where payment_id = $2', [CLAIM_SECONDS + 1, paid.paymentId]);
+  await grow();
+  const later = (await Promise.all(Array.from({ length: 8 }, () => claimEmails(pool, [email])))).flat();
+  assert.deepEqual(later.sort(), [...Array(7).fill('taken'), 'unknown']);
+
+  await releaseEmail(pool, email);
+  assert.deepEqual(await claimEmails(pool, [email]), ['new']);
+  await markSent(pool, [email]);
+  await grow();
+  assert.deepEqual(await claimEmails(pool, [email]), ['taken'], 'a sent email is never claimed again');
 });
