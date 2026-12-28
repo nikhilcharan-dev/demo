@@ -1,6 +1,6 @@
 import { Pool } from 'undici';
-import { config } from './config.js';
-import { transient } from './errors.js';
+import { config } from '../shared/config.js';
+import { transient } from '../shared/errors.js';
 
 const STATUSES = new Set(['PENDING', 'SUCCESS', 'FAILED']);
 

@@ -1,7 +1,7 @@
 // Usage: npm run rules -- <tenant> <rules.json>
 import { readFile } from 'node:fs/promises';
-import { createPool, transaction } from '../src/db.js';
-import { compileRules } from '../src/rules.js';
+import { createPool, transaction } from '../src/services/db.js';
+import { compileRules } from '../src/domain/rules.js';
 
 const [slug, file] = process.argv.slice(2);
 if (!slug || !file) throw new Error('Usage: npm run rules -- <tenant> <rules.json>');

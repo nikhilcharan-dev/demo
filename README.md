@@ -60,9 +60,11 @@ Before a large load test, start the app with `APP_SMTP_HOST=simulator` and `APP_
 |---|---|
 | `src/main.js` | Entry point. Starts the roles named in `ROLES` |
 | `src/roles/` | The API and each worker |
-| `src/rules.js` | The rule engine |
-| `src/topology.js` | Every Kafka topic and RabbitMQ queue |
-| `src/db.js` | Database pools, transactions and tenant scoping |
+| `src/services/` | Postgres, Kafka, RabbitMQ and the payment gateway. `topology.js` lists every topic and queue |
+| `src/domain/` | The rule engine, message checks, tenants, payment IDs and money |
+| `src/invoices/` | Reads invoices and draws the PDFs |
+| `src/dashboard/` | The dashboard page and its numbers |
+| `src/shared/` | Settings, logging, errors and batching |
 | `db/migrations/` | The schema. Add new files; never change one that has been applied |
 | `scripts/` | Setup steps and the health check |
 | `sim/simulator.js` | The fake payment gateway, and a mail server that only counts |

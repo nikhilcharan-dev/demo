@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { Admin, Consumer, ProduceAcks, Producer, stringDeserializers, stringSerializers } from '@platformatic/kafka';
-import { config } from '../src/config.js';
+import { config } from '../src/shared/config.js';
 
 const topic = `test.${randomUUID()}`;
 const client = { clientId: 'demo-test', bootstrapBrokers: config.kafka.brokers };

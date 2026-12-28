@@ -1,7 +1,7 @@
 import { Admin } from '@platformatic/kafka';
 import amqp from 'amqplib';
-import { config } from '../src/config.js';
-import { createQueues, createTopics } from '../src/topology.js';
+import { config } from '../src/shared/config.js';
+import { createQueues, createTopics } from '../src/services/topology.js';
 
 const admin = new Admin({ clientId: 'demo-topology', bootstrapBrokers: config.kafka.brokers });
 try {

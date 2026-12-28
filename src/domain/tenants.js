@@ -1,7 +1,7 @@
-import { asTenant } from './db.js';
-import { transient } from './errors.js';
+import { asTenant } from '../services/db.js';
+import { transient } from '../shared/errors.js';
 import { sha256 } from './ids.js';
-import { log } from './log.js';
+import { log } from '../shared/log.js';
 
 const FRESH_MS = 30_000;
 const STALE_MS = 5 * 60_000;

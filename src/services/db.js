@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { config } from './config.js';
+import { config } from '../shared/config.js';
 
 // Without a limit, a connection that dies silently would hold a worker forever.
 const TIMEOUT_MS = { api: 10_000, worker: 60_000, admin: 0 };

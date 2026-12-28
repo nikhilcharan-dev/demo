@@ -1,10 +1,10 @@
-import { config } from '../config.js';
-import { transaction } from '../db.js';
-import { consumeBatches } from '../kafka.js';
-import { log } from '../log.js';
-import { compileRules, transition } from '../rules.js';
-import { isPaymentStatus } from '../schemas.js';
-import { TOPICS } from '../topology.js';
+import { config } from '../shared/config.js';
+import { transaction } from '../services/db.js';
+import { consumeBatches } from '../services/kafka.js';
+import { log } from '../shared/log.js';
+import { compileRules, transition } from '../domain/rules.js';
+import { isPaymentStatus } from '../domain/schemas.js';
+import { TOPICS } from '../services/topology.js';
 
 const RULES_FRESH_MS = 5_000;
 

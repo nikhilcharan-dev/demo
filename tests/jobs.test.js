@@ -10,8 +10,8 @@ const management = (method, path) => fetch(`http://127.0.0.1:${process.env.RABBI
   method, headers: { authorization: `Basic ${btoa(`${process.env.RABBITMQ_USER}:${process.env.RABBITMQ_PASSWORD}`)}` },
 });
 process.env.RABBITMQ_URL = `${process.env.RABBITMQ_URL}/${vhost}`; // Before the modules below read it.
-const { consumeJobs, createPublisher, exchanges } = await import('../src/rabbit.js');
-const { createQueues } = await import('../src/topology.js');
+const { consumeJobs, createPublisher, exchanges } = await import('../src/services/rabbit.js');
+const { createQueues } = await import('../src/services/topology.js');
 
 let connection;
 let channel;

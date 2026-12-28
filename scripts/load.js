@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Pool } from 'undici';
-import { paymentIdFor } from '../src/ids.js';
+import { paymentIdFor } from '../src/domain/ids.js';
 
 const { values: options } = parseArgs({ options: {
   count: { type: 'string', default: '100000' },
@@ -64,7 +64,7 @@ if (cluster.isWorker) {
     process.send(await sendShare(share), () => process.disconnect());
   });
 } else {
-  const { createPool } = await import('../src/db.js');
+  const { createPool } = await import('../src/services/db.js');
   const db = createPool('worker', { max: 2 });
   const run = `load-${randomUUID().slice(0, 8)}`;
   console.log(`Run ${run}: ${COUNT.toLocaleString('en-IN')} payments over ${options.connections} connections`);

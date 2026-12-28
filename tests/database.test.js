@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { assertLocalDatabase } from '../scripts/local-only.js';
-import { asTenant, createPool } from '../src/db.js';
+import { asTenant, createPool } from '../src/services/db.js';
 
 assertLocalDatabase();
 
