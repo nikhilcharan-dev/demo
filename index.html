@@ -291,8 +291,8 @@ linger: 5,</code></pre>
   <div class="body">
     <div class="pair"><div><h4>Why we chose it</h4><p>It is the standard email library for Node.js, is actively maintained, and works with any SMTP provider. It also protects against harmful text in email headers.</p></div><div><h4>How we use it</h4><p>Five connections per process stay open and are reused. In this demo the emails go to a local test inbox, never to a real address.</p></div></div>
     
-    <pre tabindex="0" aria-label="Code from src/roles/emails.js"><code>pool: true, host: config.smtp.host, port: config.smtp.port, ignoreTLS: true,</code></pre>
-    <a href="src/roles/emails.js">src/roles/emails.js</a>
+    <pre tabindex="0" aria-label="Code from src/services/mail.js"><code>pool: true, host: config.smtp.host, port: config.smtp.port, ignoreTLS: true,</code></pre>
+    <a href="src/services/mail.js">src/services/mail.js</a>
   </div>
 </article>
 <article id="lib-pino">
@@ -385,7 +385,7 @@ npm run load -- --count=20000</code></pre></div>
   ],
   [
    "The invoice is emailed",
-   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It records each email it has sent, so a repeated job is skipped.",
+   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It reserves each email first and marks it as sent afterwards, so a repeated job is skipped.",
    "rabbit email rabbit-email"
   ]
  ],
@@ -479,7 +479,7 @@ npm run load -- --count=20000</code></pre></div>
   ],
   [
    "The invoice is emailed",
-   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It records each email it has sent, so a repeated job is skipped.",
+   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It reserves each email first and marks it as sent afterwards, so a repeated job is skipped.",
    "rabbit email rabbit-email"
   ]
  ],
@@ -511,7 +511,7 @@ npm run load -- --count=20000</code></pre></div>
   ],
   [
    "An email worker dies",
-   "This is the one step that can repeat. If the worker dies after sending but before recording it, the customer gets the email twice. In the crash test that was 72 of 1,02,056 emails.",
+   "Every email is reserved before it is sent, so two workers never send the same one. If a worker dies while sending, the next one asks the mail server whether it already has that email, and sends it only if it does not. This takes about a minute.",
    "rabbit email rabbit-email"
   ]
  ]

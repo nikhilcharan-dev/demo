@@ -52,7 +52,7 @@ The part of the email address before the `@` chooses what the simulated gateway 
 
 The test inbox catches every email. Nothing is sent to a real address.
 
-Before a large load test, start the app with `APP_SMTP_HOST=simulator` and `APP_SMTP_PORT=4125`. Emails then go to a mail server that only counts them, because the inbox is slow and keeps only the last 20,000. Run `npm run app` without them before `npm test`.
+Before a large load test, start the app with `APP_SMTP_HOST=simulator`, `APP_SMTP_PORT=4125` and `APP_MAIL_API_URL=http://simulator:4102`. Emails then go to a mail server that only counts them, because the inbox is slow and keeps only the last 20,000. Run `npm run app` without them before `npm test`.
 
 ## Where things are
 
@@ -132,7 +132,8 @@ Rules are JSON, stored per tenant with a version number. Conditions can use `sta
 ## Known limits
 
 - One Kafka broker, one RabbitMQ node and one Postgres server. They survive a crash or restart, not a lost disk. Kafka confirms a message before it is on the disk, so a power cut can lose the last few. Production needs replicas of each.
-- An email can be sent twice if a worker dies, or loses RabbitMQ, between sending it and recording it.
+- After a crash, the email worker asks the mail server whether it already has an email before sending it again. This needs a mail provider that can look up a message by its ID. Without that, those few emails wait and are not sent, so that nobody gets one twice.
+- Emails that a dead worker left behind take about 60 to 90 seconds to be settled.
 - `npm run replay` sets a message aside again if its payment does not exist.
 - After a worker crash, its share of the payments waits about 10 seconds until another worker takes over.
 - The rate limit is split evenly between the API processes of one container. A client on a single connection gets one process's share. With several containers, divide the tenant's limit by their number.

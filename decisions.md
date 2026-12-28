@@ -23,3 +23,4 @@
 | 2026-12-28 | The API checks the plan, not the intake worker | Corrects a comment in `001_schema.sql`, which cannot be edited once applied. If a plan is removed in between, the job fails visibly | High |
 | 2026-12-28 | Requests must send their headers within 15 s and finish within 30 s | Half-sent requests stayed open for over 80 s. Node checks every 30 s, so they close after 30 to 60 s | High |
 | 2026-12-28 | 256 MB of shared memory for Postgres | With Docker's default of 64 MB, a counting query failed during the 10 lakh run | High |
+| 2026-12-28 | Reserve each email before sending, and ask the mail server after a crash | A worker that died between sending and recording made the next one send again: 72 of 102,056 emails in the first crash test. Now the mail server is asked first. If it cannot answer, the email waits | High |
