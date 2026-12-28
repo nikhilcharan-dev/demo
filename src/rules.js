@@ -1,5 +1,6 @@
 // Turns the JSON rules of a tenant into plain functions. Operators, facts and jobs are fixed
 // lists, so a rule can only ever describe data and can never run code.
+import { SOURCES, STATUSES } from './schemas.js';
 
 const OPERATORS = {
   eq: (expected) => (value) => value === expected,
@@ -9,13 +10,22 @@ const OPERATORS = {
   lt: (expected) => (value) => value < expected,
   lte: (expected) => (value) => value <= expected,
   in: (expected) => {
-    if (!Array.isArray(expected)) throw new Error('"in" needs a list');
     const values = new Set(expected);
     return (value) => values.has(value);
   },
 };
 
-export const FACTS = ['status', 'source', 'planId', 'amountMinor', 'currency'];
+const COMPARISONS = ['gt', 'gte', 'lt', 'lte'];
+
+// The values each fact can have. A rule that names any other value would never match, and a paid
+// customer would then get nothing, without an error.
+const FACTS = {
+  status: (value) => STATUSES.includes(value),
+  source: (value) => SOURCES.includes(value),
+  planId: (value) => typeof value === 'string' && value !== '',
+  amountMinor: Number.isSafeInteger,
+  currency: (value) => typeof value === 'string' && /^[A-Z]{3}$/.test(value),
+};
 
 const TEMPLATES = ['payment-failed', 'payment-pending'];
 const ACTIONS = {
@@ -26,14 +36,22 @@ const ACTIONS = {
   },
 };
 
+function checkOperand(fact, name, expected) {
+  if (COMPARISONS.includes(name) && fact !== 'amountMinor') throw new Error(`"${name}" works only with "amountMinor"`);
+  if (name === 'in' && !(Array.isArray(expected) && expected.length > 0)) throw new Error('"in" needs a list with at least one value');
+  for (const value of name === 'in' ? expected : [expected]) {
+    if (!FACTS[fact](value)) throw new Error(`"${fact}" can never be ${JSON.stringify(value)}`);
+  }
+}
+
 function compileCondition(fact, expected) {
-  if (!FACTS.includes(fact)) throw new Error(`unknown fact "${fact}"`);
-  const tests = expected !== null && typeof expected === 'object'
-    ? Object.entries(expected).map(([name, value]) => {
-      if (!Object.hasOwn(OPERATORS, name)) throw new Error(`unknown operator "${name}"`);
-      return OPERATORS[name](value);
-    })
-    : [OPERATORS.eq(expected)];
+  if (!Object.hasOwn(FACTS, fact)) throw new Error(`unknown fact "${fact}"`);
+  const operators = expected !== null && typeof expected === 'object' ? expected : { eq: expected };
+  const tests = Object.entries(operators).map(([name, value]) => {
+    if (!Object.hasOwn(OPERATORS, name)) throw new Error(`unknown operator "${name}"`);
+    checkOperand(fact, name, value);
+    return OPERATORS[name](value);
+  });
   if (tests.length === 0) throw new Error(`"${fact}" has no condition`);
   return (facts) => tests.every((test) => test(facts[fact]));
 }

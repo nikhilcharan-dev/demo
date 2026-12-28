@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Batcher, chunk, mergeBatches } from '../src/batching.js';
 import { isBadData, isTransient, isolateBadData } from '../src/errors.js';
 import { paymentIdFor } from '../src/ids.js';
+import { decode } from '../src/kafka.js';
 import { formatMoney } from '../src/money.js';
 import { nextStop } from '../src/rabbit.js';
 import { compileRules, transition } from '../src/rules.js';
@@ -33,6 +34,17 @@ test('rules: anything outside the fixed lists is refused', () => {
     [{ when: { status: 'SUCCESS' }, then: [{ job: 'toString' }] }, /unknown job/],
     [{ when: { status: 'SUCCESS' }, then: [{ job: 'email.send', template: '../secret' }] }, /unknown email template/],
   ]) assert.throws(() => compileRules([rule]), message);
+});
+
+test('rules: a value that a fact can never have is refused, so no rule is silently dead', () => {
+  const then = [{ job: 'subscription.activate' }];
+  for (const when of [
+    { status: 'success' }, { status: { in: ['SUCCESS', 'PAID'] } }, { status: { in: [] } }, { status: { in: 'SUCCESS' } }, { status: null },
+    { source: 'email' }, { planId: '' }, { planId: 7 }, { currency: 'inr' }, { currency: { gt: 'INR' } },
+    { amountMinor: '100' }, { amountMinor: { gte: '100' } }, { amountMinor: { lt: 10.5 } }, { amountMinor: { gt: null } },
+  ]) assert.throws(() => compileRules([{ name: 'typo', when, then }]), /Rule 1 \(typo\)/, JSON.stringify(when));
+  const evaluate = compileRules([{ when: { status: { ne: 'FAILED' }, source: { in: ['charge', 'webhook'] }, planId: 'pro', amountMinor: { gt: 0, lte: 149900 }, currency: 'INR' }, then }]);
+  assert.deepEqual(evaluate(facts), then);
 });
 
 test('transitions: success is final, and a late success after a failure is reviewed', () => {
@@ -123,6 +135,28 @@ test('tenant cache: guessed keys cannot push out a real tenant, even while Postg
   assert.deepEqual(await find('real'), { id: 1 }, 'an old value is still better than an outage');
   await assert.rejects(find('new'), /down/);
   assert.ok(loads < 10_010);
+});
+
+test('tenant cache: a flood of guessed keys refuses new keys, and known tenants still refresh', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  let version = 1;
+  const find = cached((key) => (key === 'real' ? Promise.resolve({ version }) : new Promise(() => {})));
+  assert.deepEqual(await find('real'), { version: 1 });
+  for (let i = 0; i < 1000; i++) find(`guess-${i}`);
+  await assert.rejects(find('one-more'), /Too many tenant lookups/);
+  version = 2;
+  t.mock.timers.setTime(31_000);
+  assert.deepEqual(await find('real'), { version: 1 }, 'the last value while it refreshes');
+  assert.deepEqual(await find('real'), { version: 2 }, 'the refresh was not refused');
+});
+
+test('dead messages: an object stays an object, so it can be replayed', () => {
+  const isValid = Object.assign(() => false, { errors: [{ instancePath: '', message: 'must NOT have additional properties' }] });
+  const newer = { paymentId: 'p', added: 'by a newer version' };
+  assert.deepEqual(decode({ value: JSON.stringify(newer) }, isValid), { dead: newer, error: 'invalid message:  must NOT have additional properties' });
+  // The replay reads value.paymentId, so these must stay text.
+  for (const value of ['null', '[1]', '7', '"text"', 'not json']) assert.equal(decode({ value }, isValid).dead, value);
+  assert.deepEqual(decode({ value: '{"a":1}' }, () => true), { value: { a: 1 } });
 });
 
 test('messages: control characters are refused before they reach Postgres', () => {

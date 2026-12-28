@@ -33,13 +33,18 @@ export function createProducer(options = {}) {
   };
 }
 
-function decode(message, isValid) {
+/**
+ * Returns { value }, or { dead, error }. An object that fails the check is kept as an object, so it
+ * can be replayed once the cause is fixed. Anything else is kept as text and is never replayed.
+ */
+export function decode(message, isValid) {
   try {
     const value = JSON.parse(message.value);
     if (isValid(value)) return { value };
-    return { error: `invalid message: ${isValid.errors[0].instancePath} ${isValid.errors[0].message}` };
+    const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
+    return { dead: isObject ? value : message.value, error: `invalid message: ${isValid.errors[0].instancePath} ${isValid.errors[0].message}` };
   } catch (error) {
-    return { error: `invalid JSON: ${error.message}` };
+    return { dead: message.value, error: `invalid JSON: ${error.message}` };
   }
 }
 
@@ -76,8 +81,8 @@ export async function consumeBatches({ topic, group, isValid, handle, producer, 
       const offsets = new Map();
       for (const batch of batches) {
         for (const message of batch.messages) {
-          const { value, error } = decode(message, isValid);
-          if (error) dead.push({ value: message.value, reason: error });
+          const { value, dead: refused, error } = decode(message, isValid);
+          if (error) dead.push({ value: refused, reason: error });
           else values.push(value);
         }
         offsets.set(batch.partition, {

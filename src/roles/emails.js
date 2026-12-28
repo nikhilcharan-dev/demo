@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { Batcher } from '../batching.js';
 import { config } from '../config.js';
+import { retryTransient } from '../errors.js';
 import { settle } from '../gateway.js';
 import { INVOICE_COLUMNS, INVOICE_JOINS, createInvoiceRenderer, toInvoice } from '../invoices.js';
 import { formatMoney } from '../money.js';
@@ -9,7 +10,7 @@ import { consumeJobs } from '../rabbit.js';
 const LOAD = {
   name: 'emails-load',
   text: `
-    select wanted.template, sent.payment_id is not null as sent, ${INVOICE_COLUMNS}
+    select wanted.template, p.status, sent.payment_id is not null as sent, ${INVOICE_COLUMNS}
     from unnest($1::uuid[], $2::uuid[], $3::text[]) as wanted(tenant_id, id, template)
     cross join lateral (select * from payments where tenant_id = wanted.tenant_id and id = wanted.id limit 1) p
     ${INVOICE_JOINS}
@@ -38,20 +39,19 @@ const TEMPLATES = {
   }),
 };
 
-export async function runEmails({ pool, signal }) {
-  const mail = nodemailer.createTransport({
-    pool: true, host: config.smtp.host, port: config.smtp.port, ignoreTLS: true,
-    maxConnections: config.smtp.connections, maxMessages: Infinity,
-  });
-  const renderer = createInvoiceRenderer({ maxThreads: 2 });
+/** Returns handle(items), which sends the emails and returns [{ item, error }] for the failed ones. */
+export function createEmailHandler({ pool, mail, renderer, signal }) {
   // Recorded right after sending, a few at a time: a crash can repeat only those few emails.
-  const record = new Batcher((rows) => pool.query({
+  // An outage repeats only this insert. Failing the job would send the email again.
+  const record = new Batcher((rows) => retryTransient(() => pool.query({
     ...RECORD, values: [rows.map((r) => r.tenant_id), rows.map((r) => r.payment_id), rows.map((r) => r.template)],
-  }), { maxItems: 50, lingerMs: 20 });
+  }), signal, 'emails'), { maxItems: 50, lingerMs: 20 });
 
   async function send(row) {
     if (!row) throw new Error('payment not found');
     if (row.sent) return;
+    // The job may have waited until after the payment was settled.
+    if (row.template === 'payment-pending' && row.status !== 'PENDING') return;
     const { subject, text } = TEMPLATES[row.template](row, formatMoney(row.amount_minor, row.currency));
     const attachments = [];
     if (row.template === 'invoice') {
@@ -68,17 +68,26 @@ export async function runEmails({ pool, signal }) {
     await record.add(row);
   }
 
+  return async (items) => {
+    const { rows } = await pool.query({ ...LOAD, values: [items.map((i) => i.tenantId), items.map((i) => i.paymentId), items.map((i) => i.template)] });
+    const byKey = new Map(rows.map((row) => [`${row.payment_id}/${row.template}`, row]));
+    const { failures } = await settle(items, (item) => send(byKey.get(`${item.paymentId}/${item.template}`)));
+    return failures;
+  };
+}
+
+export async function runEmails({ pool, signal }) {
+  const mail = nodemailer.createTransport({
+    pool: true, host: config.smtp.host, port: config.smtp.port, ignoreTLS: true,
+    maxConnections: config.smtp.connections, maxMessages: Infinity,
+  });
+  const renderer = createInvoiceRenderer({ maxThreads: 2 });
   try {
     await consumeJobs({
       job: 'email.send',
       prefetch: 4,
       signal,
-      async handle(items) {
-        const { rows } = await pool.query({ ...LOAD, values: [items.map((i) => i.tenantId), items.map((i) => i.paymentId), items.map((i) => i.template)] });
-        const byKey = new Map(rows.map((row) => [`${row.payment_id}/${row.template}`, row]));
-        const { failures } = await settle(items, (item) => send(byKey.get(`${item.paymentId}/${item.template}`)));
-        return failures;
-      },
+      handle: createEmailHandler({ pool, mail, renderer, signal }),
     });
   } finally {
     mail.close();
