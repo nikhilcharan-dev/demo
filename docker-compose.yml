@@ -1,0 +1,202 @@
+name: demo
+
+# Every port is bound to 127.0.0.1 and avoids the defaults, so other local stacks keep working.
+x-app: &app
+  profiles: [app]
+  build: .
+  image: demo-app
+  depends_on:
+    postgres: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+  restart: on-failure
+  stop_grace_period: 30s
+
+x-app-env: &app-env
+  NODE_ENV: production
+  # Per process. Without it, each process would plan for the memory of the whole container.
+  NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-256}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD}
+  POSTGRES_WORKER_PASSWORD: ${POSTGRES_WORKER_PASSWORD}
+  KAFKA_BROKERS: kafka:9092
+  RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+  SMTP_HOST: ${APP_SMTP_HOST:-mailpit}
+  SMTP_PORT: ${APP_SMTP_PORT:-1025}
+  GATEWAY_URL: http://simulator:4102
+  PENDING_RECHECK_SECONDS: ${PENDING_RECHECK_SECONDS:-10}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?run npm run env}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?run npm run env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run npm run env}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=384MB
+      # Fewer checkpoints during a burst.
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - wal_compression=lz4
+    ports: ["127.0.0.1:${POSTGRES_PORT}:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    mem_limit: 1536m
+    # Docker allows 64 MB by default, too little for parallel counting over a million payments.
+    shm_size: 256m
+    cpu_shares: 4096
+    healthcheck:
+      # -h forces TCP: the image's first-run init server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms768m -Xmx768m
+    ports: ["127.0.0.1:${KAFKA_PORT}:9094"]
+    volumes: ["kafkadata:/var/lib/kafka/data"]
+    mem_limit: 1536m
+    cpu_shares: 4096
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]
+      # Each check starts a Java process, so check often only while starting.
+      start_period: 60s
+      start_interval: 3s
+      interval: 5m
+      timeout: 15s
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # The data directory is named after the host, so it must not change between restarts.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?run npm run env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run npm run env}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT}:15672"
+    volumes: ["rabbitdata:/var/lib/rabbitmq"]
+    mem_limit: 1024m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: 20000
+    ports:
+      - "127.0.0.1:${SMTP_PORT}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT}:8025"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      ROLES: api
+      PROCESSES: ${API_PROCESSES:-2}
+      API_HOST: 0.0.0.0
+    mem_limit: 1024m
+    # When every CPU is busy, accepting requests comes before processing them.
+    cpu_shares: 4096
+    ports: ["127.0.0.1:4100:4100"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Add workers with: docker compose --profile app up -d --scale worker=3
+  worker:
+    <<: *app
+    environment:
+      <<: *app-env
+      ROLES: intake,relay,charge,rules,recheck,subscriptions,invoices
+      PROCESSES: ${WORKER_PROCESSES:-4}
+    cpu_shares: 2048
+    mem_limit: 1536m
+
+  # Drawing PDFs and sending emails is heavy but not urgent, so it runs apart and gives way.
+  mailer:
+    <<: *app
+    environment:
+      <<: *app-env
+      ROLES: emails
+      PROCESSES: ${MAILER_PROCESSES:-4}
+    cpu_shares: 512
+    mem_limit: 2048m
+
+  dashboard:
+    <<: *app
+    environment:
+      <<: *app-env
+      ROLES: dashboard
+      DASHBOARD_HOST: 0.0.0.0
+    mem_limit: 384m
+    ports: ["127.0.0.1:4101:4101"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4101/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Used by "npm run load". Runs next to the API, because the Windows port forwarding is slow.
+  load:
+    <<: *app
+    profiles: [load]
+    restart: "no"
+    command: ["node", "scripts/load.js"]
+    environment:
+      <<: *app-env
+      LOAD_API_URL: http://api:4100
+      NODE_OPTIONS: --max-old-space-size=768
+      SEED_ALPHA_API_KEY: ${SEED_ALPHA_API_KEY}
+      SEED_BETA_API_KEY: ${SEED_BETA_API_KEY}
+
+  simulator:
+    <<: *app
+    command: ["node", "sim/simulator.js"]
+    mem_limit: 1536m
+    depends_on: {}
+    environment:
+      SIM_HOST: 0.0.0.0
+      SIM_API_URL: http://api:4100
+      SEED_ALPHA_WEBHOOK_SECRET: ${SEED_ALPHA_WEBHOOK_SECRET}
+      SEED_BETA_WEBHOOK_SECRET: ${SEED_BETA_WEBHOOK_SECRET}
+    ports: ["127.0.0.1:4102:4102"]
+
+volumes:
+  pgdata:
+  kafkadata:
+  rabbitdata:
