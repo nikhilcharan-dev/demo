@@ -96,7 +96,7 @@ Everything ran on one laptop (Intel Core i5-1240P, 16 threads, 7.6 GB for Docker
 | Emails sent more than once | 0 | 72 of 102,056 | 0 |
 
 - **Load:** requests arrive over 3,000 reused connections, not one connection each.
-- **Crashes:** the API and mailer are killed once and the workers twice, and Kafka, RabbitMQ and Postgres are restarted, all during the run.
+- **Crashes:** the API is killed once and the workers and mailer twice, and Kafka, RabbitMQ and Postgres are restarted, all during the run.
 - **Emails finish last on purpose.** They give way to payments when the CPUs are busy. More mailers make them faster while CPUs are free.
 - **Smallest setup tested:** the whole app in one process with 1 CPU and 512 MB handled 30,000 payments. Kafka, RabbitMQ and Postgres need their own memory.
 - **Disk:** about 4 GB of data for 10 lakh payments.
