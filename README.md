@@ -89,13 +89,13 @@ Everything ran on one laptop (Intel Core i5-1240P, 16 threads, 7.6 GB for Docker
 
 | | 1 lakh | 1 lakh with crashes | 10 lakh |
 |---|---|---|---|
-| All requests accepted | 13.4 | 20.1 | 137.1 |
-| All payments charged | 19.3 | 51.1 | 202.2 |
-| All invoices created | 30.1 | 61.5 | 210.1 |
-| All emails sent | 67.5 | 98.8 | 712.9 |
-| Slowest 1% of requests took at least | 0.77 | 4.4 | 0.75 |
+| All requests accepted | 17.9 | 23.3 | 172.7 |
+| All payments charged | 26.3 | 59.6 | 234.9 |
+| All invoices created | 35.7 | 69.7 | 250.5 |
+| All emails sent | 85.5 | 118.4 | 814.7 |
+| Slowest 1% of requests took at least | 1.0 | 1.4 | 1.1 |
 | Payments lost | 0 | 0 | 0 |
-| Emails sent more than once | 0 | 72 of 102,056 | 0 |
+| Emails sent more than once | 0 | 0 | 0 |
 
 - **Load:** requests arrive over 3,000 reused connections, not one connection each.
 - **Crashes:** the API is killed once and the workers and mailer twice, and Kafka, RabbitMQ and Postgres are restarted, all during the run.

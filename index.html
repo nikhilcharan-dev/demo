@@ -86,10 +86,10 @@ ul.plain{margin:14px 0 0;padding-left:20px;display:grid;gap:8px}
 <main>
 <section class="band hero" aria-label="Summary">
   <ol class="stages" aria-label="Seconds until each stage finished for 10 lakh payments">
-    <li><span>All requests accepted</span><div><i style="width:calc((100% - 110px) * 0.192)"></i><b>137 s</b></div></li>
-    <li><span>All payments charged</span><div><i style="width:calc((100% - 110px) * 0.284)"></i><b>202 s</b></div></li>
-    <li><span>All invoices created</span><div><i style="width:calc((100% - 110px) * 0.295)"></i><b>210 s</b></div></li>
-    <li><span>All emails sent</span><div><i style="width:calc((100% - 110px) * 1.000)"></i><b>713 s</b></div></li>
+    <li><span>All requests accepted</span><div><i style="width:calc((100% - 110px) * 0.212)"></i><b>173 s</b></div></li>
+    <li><span>All payments charged</span><div><i style="width:calc((100% - 110px) * 0.288)"></i><b>235 s</b></div></li>
+    <li><span>All invoices created</span><div><i style="width:calc((100% - 110px) * 0.307)"></i><b>250 s</b></div></li>
+    <li><span>All emails sent</span><div><i style="width:calc((100% - 110px) * 1.000)"></i><b>815 s</b></div></li>
   </ol>
   <div class="copy">
     <h1>10 lakh payments in one burst, none lost</h1>
@@ -323,9 +323,9 @@ linger: 5,</code></pre>
 <section class="band" id="results"><div class="in">
   <h2>Results and limits</h2>
   <table><thead><tr><th scope="col">From the first request</th><th scope="col">1 lakh</th><th scope="col">1 lakh with crashes</th><th scope="col">10 lakh</th></tr></thead>
-  <tbody><tr><td>All requests accepted</td><td>13.4 s</td><td>20.1 s</td><td>137.1 s</td></tr><tr><td>All payments charged</td><td>19.3 s</td><td>51.1 s</td><td>202.2 s</td></tr><tr><td>All invoices created</td><td>30.1 s</td><td>61.5 s</td><td>210.1 s</td></tr><tr><td>All emails sent</td><td>67.5 s</td><td>98.8 s</td><td>712.9 s</td></tr><tr><td>Payments lost</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Customers billed twice</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Emails sent more than once</td><td>0</td><td>72</td><td>0</td></tr></tbody></table>
+  <tbody><tr><td>All requests accepted</td><td>17.9 s</td><td>23.3 s</td><td>172.7 s</td></tr><tr><td>All payments charged</td><td>26.3 s</td><td>59.6 s</td><td>234.9 s</td></tr><tr><td>All invoices created</td><td>35.7 s</td><td>69.7 s</td><td>250.5 s</td></tr><tr><td>All emails sent</td><td>85.5 s</td><td>118.4 s</td><td>814.7 s</td></tr><tr><td>Payments lost</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Customers billed twice</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Emails sent more than once</td><td>0</td><td>0</td><td>0</td></tr></tbody></table>
   <div class="cols" style="margin-top:34px">
-    <div><h3>What was tested</h3><ul class="plain"><li>In the crash run, the API, workers and mailer were killed, and Kafka, RabbitMQ and Postgres were restarted, all during the burst.</li><li>The whole app also ran correctly in one process with 1 CPU and 512 MB, with 30,000 payments.</li><li>45 automated tests cover the rules, queues, workers, tenant separation and the full payment path.</li></ul></div>
+    <div><h3>What was tested</h3><ul class="plain"><li>In the crash run, the API, workers and mailer were killed, and Kafka, RabbitMQ and Postgres were restarted, all during the burst.</li><li>The whole app also ran correctly in one process with 1 CPU and 512 MB, with 30,000 payments.</li><li>57 automated tests cover the rules, queues, workers, tenant separation and the full payment path.</li></ul></div>
     <div><h3>What is not proven</h3><ul class="plain"><li>It ran on one laptop. Several machines have not been tested.</li><li>The requests came over 3,000 reused connections, not lakhs of separate ones.</li><li>There is one copy each of Kafka, RabbitMQ and Postgres. Production needs more of each, a real gateway and mail provider, and a login for the dashboard.</li></ul></div>
   </div>
 </div></section>

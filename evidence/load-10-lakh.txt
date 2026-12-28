@@ -1,26 +1,26 @@
-Date: 2026-12-28 19:07 +0530
+Date: 2026-12-28 20:57 +0530
 Machine: Intel Core i5-1240P laptop, 12 cores, 16 threads, 15.7 GB. Docker 28.0.4 has 16 CPUs and 7.6 GB.
 Everything runs on this one machine, including the load generator, gateway simulator and counting mail server.
-Settings: Same as load-100k.txt. Clean database.
+Settings: API 2 processes, worker 4, mailer 4, 256 MB heap each, 24 Kafka partitions, gateway latency about 20 ms. Clean database.
 
-Run load-f3e2de1a: 10,00,000 payments over 3000 connections
-Accepted 1000000 in 137.1 s (7292/s), latency p50 394 ms, p99 747 ms, retries {}
-Counting failed, trying again: could not resize shared memory segment "/PostgreSQL.577771200" to 16777216 bytes: No space left on device
-Seconds from the first request: stored 141.3, charged 202.2, invoiced 210.1, emailed 712.9
-{"payments":1000000,"received":0,"pending":0,"success":879585,"failed":120415,"subscriptions":879585,"invoices":879585,"invoiceEmails":879585,"failedEmails":120415}
+Run load-25a3944b: 10,00,000 payments over 3000 connections
+Accepted 1000000 in 172.7 s (5792/s), latency p50 483 ms, p99 1132 ms, retries {}
+Seconds from the first request: stored 179.7, charged 234.9, invoiced 250.5, emailed 814.7
+Every email job finished after 817.9 s
+Emails recorded as sent: 1000068, received: 1000068, different: 1000068, received more than once: 0
+Charges repeated with the same key, so not billed twice: 0
+{"payments":1000000,"received":0,"pending":0,"success":879928,"failed":120072,"subscriptions":879928,"invoices":879928,"invoiceEmails":879928,"failedEmails":120072}
 PASS  every accepted request has one payment
 PASS  every payment reached success or failure
 PASS  every success has one subscription, invoice and email
 PASS  every failure has one email and nothing else
 PASS  invoice numbers have no gaps or repeats
 PASS  no job is left in the outbox
+PASS  the mail server received every email exactly once
 
-Emails received by the mail server: 1020062, different ones: 1020062, sent more than once: 0
-Charges repeated with the same idempotency key, so not billed twice: 0
-Webhooks delivered: 98751, given up: 0
 Messages in RabbitMQ dead queues: 0
-Messages in payments.dead: 0
+Webhooks delivered since the start: 98746, given up: 0
 
 Peak memory in MB, sampled about every 6 s (limit):
-api 360 (1024), dashboard 53 (384), kafka 872 (1536), load generator 851 (7776), mailer 1656 (2048), mailpit 9 (256), postgres 1287 (1536), rabbitmq 469 (1024), simulator 486 (1536), worker 693 (1536)
-Disk used by data: Postgres 2973 MB (of which 2049 MB is its write-ahead log), Kafka 673 MB, RabbitMQ 64 MB
+api 366 (1024), dashboard 58 (384), kafka 876 (1536), load generator 861 (7776), mailer 1711 (2048), mailpit 31 (256), postgres 1241 (1536), rabbitmq 464 (1024), simulator 477 (1536), worker 686 (1536)
+Disk used by data: Postgres 2995 MB (of which 2065 MB is its write-ahead log), Kafka 673 MB, RabbitMQ 129 MB
