@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>demo: payment pipeline explained</title>
+<meta name="description" content="What the demo payment pipeline does, how it is built, how a payment moves through it, and why each library was chosen.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);--soft:light-dark(#3b5864,#a5c3cf);--panel:light-dark(#ffffff,#0d3342);--line:light-dark(#a9cad6,#2a5565);--deep:light-dark(#06222e,#03151d);--on-deep:#e4f3f8;--pink:#ff2e7e;--store:light-dark(#06222e,#cfe9f2);--on-store:light-dark(#e4f3f8,#06222e)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:47px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Segoe UI",system-ui,sans-serif;font-weight:500;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:22px}
+h4{font-size:15px;margin:0 0 4px}
+p{margin:0 0 1em;max-width:68ch}p:last-child{margin-bottom:0}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.band{padding:clamp(40px,5vw,76px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+.lead{font-size:18px;margin-top:14px;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;background:var(--deep);color:var(--on-deep)}
+nav .in{display:flex;gap:4px 26px;overflow-x:auto;padding:0 max(5vw,16px);max-width:none}
+nav a{flex:none;line-height:48px;text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center;padding-left:0}
+.stages{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.stages li{display:grid;gap:5px}
+.stages span{padding-left:max(5vw,16px);font-size:15px}
+.stages div{display:flex;align-items:center;gap:12px}
+.stages i{height:46px;background:var(--ink);flex:none}
+.stages li:first-child i{background:var(--pink)}
+.stages b{font:500 24px "Space Grotesk","Segoe UI",sans-serif;white-space:nowrap}
+.note{color:var(--soft);font-size:14px;margin-top:18px}
+.white{background:var(--panel)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:32px}
+.three>div{border-top:2px solid var(--ink);padding-top:14px}.three h3{margin-bottom:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 56px}
+.draw{overflow-x:auto;margin-top:26px}
+svg{display:block;width:100%;min-width:860px;height:auto}
+svg text{fill:var(--ink);font:13px Inter,"Segoe UI",sans-serif}
+.node .t{font-weight:600;font-size:15px}.node .s{font-size:12.5px}
+.node rect{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.white .node.own rect{fill:var(--bg)}
+.node.store rect{fill:var(--store);stroke:var(--store)}.node.store text{fill:var(--on-store)}
+.node.ext rect{fill:none;stroke-dasharray:5 4}
+.edge path{fill:none;stroke:var(--ink);stroke-width:1.5}marker path{fill:context-stroke;stroke:none}
+.live .node,.live .edge{opacity:.28}.live .on{opacity:1}
+.live .edge.on path{stroke:var(--pink);stroke-width:3}
+.live .node.on rect{fill:var(--pink);stroke:var(--pink);stroke-dasharray:none}.live .node.on text{fill:#06222e}
+figcaption{color:var(--soft);font-size:14px}
+.tabs,.move{display:flex;flex-wrap:wrap;gap:8px}
+.tabs{margin-top:26px}
+button{font:600 15px Inter,"Segoe UI",sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.move button:last-child{background:var(--pink);border-color:var(--pink);color:#06222e}
+button:disabled{opacity:.35;cursor:default}
+.step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 32px;align-items:end;margin-top:22px;min-height:150px}
+.step small{color:var(--soft);font-size:14px}.step h3{margin:2px 0 8px;font-size:26px}
+article{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px 48px;padding:34px 0;border-top:1.5px solid var(--line)}
+article header p{margin:8px 0}article header small{color:var(--soft);font-size:14px}article h3{overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px 36px}
+.body>a{font-size:14px}
+pre{overflow-x:auto;margin:18px 0 6px;padding:14px 16px;background:var(--deep);color:var(--on-deep);border-radius:6px;font:13.5px/1.55 ui-monospace,Consolas,monospace}
+.bars{margin:20px 0 0;display:grid;gap:6px;max-width:640px}
+.bars figcaption{color:var(--ink);font-weight:600;font-size:15px}
+.bars div{display:grid;grid-template-columns:150px minmax(0,1fr) 70px;gap:12px;align-items:center;font-size:14px}
+.bars i{height:14px;display:block}.bars b{display:block;height:100%;background:var(--soft)}.bars .ours b{background:var(--pink)}.bars .ours span{font-weight:600}
+.bars em{font-style:normal;font-variant-numeric:tabular-nums}.bars small{color:var(--soft);font-size:13px}
+dl{margin:26px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 56px}
+dt{font:500 20px "Space Grotesk","Segoe UI",sans-serif}dt small{font:14px Inter,"Segoe UI",sans-serif;color:var(--soft);margin-left:8px}dd{margin:4px 0 0}
+table{border-collapse:collapse;width:100%;margin-top:26px;font-variant-numeric:tabular-nums}
+td{white-space:nowrap}td:first-child{white-space:normal}th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left;padding-left:0}thead th{vertical-align:bottom}
+ul.plain{margin:14px 0 0;padding-left:20px;display:grid;gap:8px}
+.deep{background:var(--deep);color:var(--on-deep)}.deep pre{background:#0d3342}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.hero .copy{order:-1;padding-left:max(5vw,16px)}.three,.cols,.pair,dl,article,.step{grid-template-columns:minmax(0,1fr)}.step{align-items:start;min-height:0}}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:10px 4px}.bars div{grid-template-columns:112px minmax(0,1fr) 58px}.stages i{height:34px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="in"><a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#workflow">Workflow</a><a href="#libraries">Libraries</a><a href="#services">Services</a><a href="#results">Results</a><a href="#run">Run it</a></div></nav>
+
+<main>
+<section class="band hero" aria-label="Summary">
+  <ol class="stages" aria-label="Seconds until each stage finished for 10 lakh payments">
+    <li><span>All requests accepted</span><div><i style="width:calc((100% - 110px) * 0.192)"></i><b>137 s</b></div></li>
+    <li><span>All payments charged</span><div><i style="width:calc((100% - 110px) * 0.284)"></i><b>202 s</b></div></li>
+    <li><span>All invoices created</span><div><i style="width:calc((100% - 110px) * 0.295)"></i><b>210 s</b></div></li>
+    <li><span>All emails sent</span><div><i style="width:calc((100% - 110px) * 1.000)"></i><b>713 s</b></div></li>
+  </ol>
+  <div class="copy">
+    <h1>10 lakh payments in one burst, none lost</h1>
+    <p class="lead">demo takes in a sudden flood of payment requests, charges each one, and follows up by itself: it activates the subscription, creates the invoice and emails it.</p>
+    <p class="note">Measured on one laptop with a simulated payment gateway and a mail server that only counts. Times start at the first request.</p>
+  </div>
+</section>
+
+<section class="band white" id="overview"><div class="in">
+  <h2>Project overview</h2>
+  <div class="cols" style="margin-top:18px">
+    <p>When a large number of customers pay at the same moment, doing everything inside one API call fails: the bank is slow, emails take time, and one crash loses work. Here the API call only accepts the request. Queues and workers do the rest, each at its own speed.</p>
+    <p>Several businesses, called tenants, share the system. Each has its own API key, plans, rules, rate limit and invoice numbers, and the API can never show one tenant the payments of another. This is a proof of concept, not production code.</p>
+  </div>
+  <div class="three">
+    <div><h3>Payment succeeds</h3><p>The subscription starts, an invoice with the next number is created, and the customer gets it as a PDF by email.</p></div>
+    <div><h3>Payment fails</h3><p>The payment is marked as failed with the reason, and the customer gets an email. Nothing is activated.</p></div>
+    <div><h3>Payment is pending</h3><p>The payment waits for the gateway’s webhook. When that reports success, the subscription and invoice follow as normal.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="architecture"><div class="in">
+  <h2>Architecture</h2>
+  <p class="lead">Kafka holds what happened, RabbitMQ holds what must be done, and Postgres holds the final record.</p>
+  <figure style="margin:0"><div class="draw" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens"><svg id="arch" viewBox="0 0 1080 556" role="img" aria-label="Architecture: the API writes to Kafka, workers save to Postgres, the outbox relay sends jobs to RabbitMQ, and job workers charge, activate, invoice and email"><defs><marker id="arch-tip" class="tip" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z"/></marker></defs>
+<g class="edge" data-k="client-api"><path d="M210 40H300" marker-end="url(#arch-tip)"/><text x="255" y="33" text-anchor="middle">request</text></g>
+<g class="edge" data-k="gateway-api"><path d="M210 150H255V66H300" marker-end="url(#arch-tip)"/><text x="262" y="112" text-anchor="start">webhook</text></g>
+<g class="edge" data-k="api-req"><path d="M490 52H580" marker-end="url(#arch-tip)"/><text x="535" y="45" text-anchor="middle">write</text></g>
+<g class="edge" data-k="api-status"><path d="M395 84V130" marker-end="url(#arch-tip)"/><text x="403" y="111" text-anchor="start">event</text></g>
+<g class="edge" data-k="req-intake"><path d="M770 52H860" marker-end="url(#arch-tip)"/><text x="815" y="45" text-anchor="middle">read</text></g>
+<g class="edge" data-k="intake-pg"><path d="M955 84V130" marker-end="url(#arch-tip)"/><text x="963" y="111" text-anchor="start">save</text></g>
+<g class="edge" data-k="status-rules"><path d="M490 162H580" marker-end="url(#arch-tip)"/><text x="535" y="155" text-anchor="middle">read</text></g>
+<g class="edge" data-k="rules-pg"><path d="M770 162H860" marker-end="url(#arch-tip)"/><text x="815" y="155" text-anchor="middle">update</text></g>
+<g class="edge" data-k="charge-gateway"><path d="M115 240V194" marker-end="url(#arch-tip)" marker-start="url(#arch-tip)"/><text x="123" y="221" text-anchor="start">charge</text></g>
+<g class="edge" data-k="charge-status"><path d="M210 262H255V178H300" marker-end="url(#arch-tip)"/><text x="262" y="224" text-anchor="start">result</text></g>
+<g class="edge" data-k="recheck-status"><path d="M395 240V194" marker-end="url(#arch-tip)"/><text x="403" y="221" text-anchor="start">late result</text></g>
+<g class="edge" data-k="pg-dash"><path d="M860 272H770" marker-end="url(#arch-tip)"/><text x="815" y="265" text-anchor="middle">counts</text></g>
+<g class="edge" data-k="pg-relay"><path d="M955 304V350" marker-end="url(#arch-tip)"/><text x="963" y="331" text-anchor="start">jobs</text></g>
+<g class="edge" data-k="relay-rabbit"><path d="M860 382H770" marker-end="url(#arch-tip)"/><text x="815" y="375" text-anchor="middle">publish</text></g>
+<g class="edge" data-k="rabbit-charge"><path d="M300 370H115V304" marker-end="url(#arch-tip)"/><text x="208" y="363" text-anchor="middle">charge</text></g>
+<g class="edge" data-k="rabbit-email"><path d="M300 394H115V460" marker-end="url(#arch-tip)"/><text x="208" y="411" text-anchor="middle">email</text></g>
+<g class="edge" data-k="rabbit-sub"><path d="M395 414V460" marker-end="url(#arch-tip)"/><text x="403" y="441" text-anchor="start">activate</text></g>
+<g class="edge" data-k="rabbit-inv"><path d="M675 414V460" marker-end="url(#arch-tip)"/><text x="683" y="441" text-anchor="start">invoice</text></g>
+<g class="edge" data-k="inv-pg"><path d="M770 492H1066V217H1050" marker-end="url(#arch-tip)"/><text x="918" y="485" text-anchor="middle">save, queue next job</text></g>
+<g class="edge" data-k="sub-pg"><path d="M395 524V541H1066V217H1050" marker-end="url(#arch-tip)"/></g>
+<g class="node ext" data-k="client"><rect x="20" y="20" width="190" height="64" rx="6"/><text class="t" x="115" y="49" text-anchor="middle">Client</text><text class="s" x="115" y="68" text-anchor="middle">sends a payment</text></g>
+<g class="node own" data-k="api"><rect x="300" y="20" width="190" height="64" rx="6"/><text class="t" x="395" y="49" text-anchor="middle">API</text><text class="s" x="395" y="68" text-anchor="middle">Fastify</text></g>
+<g class="node store" data-k="req"><rect x="580" y="20" width="190" height="64" rx="6"/><text class="t" x="675" y="49" text-anchor="middle">payments.requested</text><text class="s" x="675" y="68" text-anchor="middle">Kafka topic</text></g>
+<g class="node own" data-k="intake"><rect x="860" y="20" width="190" height="64" rx="6"/><text class="t" x="955" y="49" text-anchor="middle">Intake worker</text><text class="s" x="955" y="68" text-anchor="middle">saves up to 500 at once</text></g>
+<g class="node ext" data-k="gateway"><rect x="20" y="130" width="190" height="64" rx="6"/><text class="t" x="115" y="159" text-anchor="middle">Payment gateway</text><text class="s" x="115" y="178" text-anchor="middle">simulated</text></g>
+<g class="node store" data-k="status"><rect x="300" y="130" width="190" height="64" rx="6"/><text class="t" x="395" y="159" text-anchor="middle">payments.status</text><text class="s" x="395" y="178" text-anchor="middle">Kafka topic</text></g>
+<g class="node own" data-k="rules"><rect x="580" y="130" width="190" height="64" rx="6"/><text class="t" x="675" y="159" text-anchor="middle">Rule engine</text><text class="s" x="675" y="178" text-anchor="middle">decides what happens next</text></g>
+<g class="node store" data-k="pg"><rect x="860" y="130" width="190" height="174" rx="6"/><text class="t" x="955" y="214" text-anchor="middle">Postgres</text><text class="s" x="955" y="233" text-anchor="middle">final record and outbox</text></g>
+<g class="node own" data-k="charge"><rect x="20" y="240" width="190" height="64" rx="6"/><text class="t" x="115" y="269" text-anchor="middle">Charge worker</text><text class="s" x="115" y="288" text-anchor="middle">undici</text></g>
+<g class="node own" data-k="recheck"><rect x="300" y="240" width="190" height="64" rx="6"/><text class="t" x="395" y="269" text-anchor="middle">Recheck worker</text><text class="s" x="395" y="288" text-anchor="middle">asks the gateway again</text></g>
+<g class="node own" data-k="dash"><rect x="580" y="240" width="190" height="64" rx="6"/><text class="t" x="675" y="269" text-anchor="middle">Dashboard</text><text class="s" x="675" y="288" text-anchor="middle">live counts</text></g>
+<g class="node store" data-k="rabbit"><rect x="300" y="350" width="470" height="64" rx="6"/><text class="t" x="535" y="379" text-anchor="middle">RabbitMQ</text><text class="s" x="535" y="398" text-anchor="middle">one queue per job, with retry and dead queues</text></g>
+<g class="node own" data-k="relay"><rect x="860" y="350" width="190" height="64" rx="6"/><text class="t" x="955" y="379" text-anchor="middle">Outbox relay</text><text class="s" x="955" y="398" text-anchor="middle">moves jobs to RabbitMQ</text></g>
+<g class="node own" data-k="email"><rect x="20" y="460" width="190" height="64" rx="6"/><text class="t" x="115" y="489" text-anchor="middle">Email worker</text><text class="s" x="115" y="508" text-anchor="middle">PDF and Nodemailer</text></g>
+<g class="node own" data-k="sub"><rect x="300" y="460" width="190" height="64" rx="6"/><text class="t" x="395" y="489" text-anchor="middle">Subscription worker</text><text class="s" x="395" y="508" text-anchor="middle">activates the plan</text></g>
+<g class="node own" data-k="inv"><rect x="580" y="460" width="190" height="64" rx="6"/><text class="t" x="675" y="489" text-anchor="middle">Invoice worker</text><text class="s" x="675" y="508" text-anchor="middle">gives the next number</text></g>
+</svg></div>
+  <figcaption>Dark boxes store data, light boxes are our own code, and dashed boxes are outside the system.</figcaption></figure>
+  <div class="three">
+    <div><h3>Kafka and RabbitMQ</h3><p>Kafka takes in a burst quickly and keeps each payment’s events in order. RabbitMQ is better at single jobs, because each can be retried later without holding up the others.</p></div>
+    <div><h3>The outbox</h3><p>A status change and its follow-up jobs are saved in one Postgres transaction, and a relay then sends the jobs on. A crash in between loses neither.</p></div>
+    <div><h3>Safe to repeat</h3><p>After a crash, work is repeated and never skipped. Unique keys in the database make sure a repeat cannot create a second subscription or invoice.</p></div>
+  </div>
+</div></section>
+
+<section class="band white" id="workflow"><div class="in">
+  <h2>Workflow</h2>
+  <p class="lead">Choose what happens to a payment, then follow it through the system one step at a time.</p>
+  <div class="tabs" id="tabs" role="group" aria-label="What happens to the payment"><button type="button" id="flow-success" data-flow="success" aria-pressed="true">Payment succeeds</button><button type="button" id="flow-failed" data-flow="failed" aria-pressed="false">Payment fails</button><button type="button" id="flow-pending" data-flow="pending" aria-pressed="false">Payment is pending</button><button type="button" id="flow-crash" data-flow="crash" aria-pressed="false">Something breaks</button></div>
+  <div class="step"><div aria-live="polite"><small id="count"></small><h3 id="title"></h3><p id="text"></p></div>
+  <div class="move"><button type="button" id="back">Back</button><button type="button" id="next">Next step</button></div></div>
+  <div class="draw" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens"><svg id="flow" viewBox="0 0 1080 556" role="img" aria-label="The same architecture, with the parts used in the current step highlighted"><defs><marker id="flow-tip" class="tip" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z"/></marker></defs>
+<g class="edge" data-k="client-api"><path d="M210 40H300" marker-end="url(#flow-tip)"/><text x="255" y="33" text-anchor="middle">request</text></g>
+<g class="edge" data-k="gateway-api"><path d="M210 150H255V66H300" marker-end="url(#flow-tip)"/><text x="262" y="112" text-anchor="start">webhook</text></g>
+<g class="edge" data-k="api-req"><path d="M490 52H580" marker-end="url(#flow-tip)"/><text x="535" y="45" text-anchor="middle">write</text></g>
+<g class="edge" data-k="api-status"><path d="M395 84V130" marker-end="url(#flow-tip)"/><text x="403" y="111" text-anchor="start">event</text></g>
+<g class="edge" data-k="req-intake"><path d="M770 52H860" marker-end="url(#flow-tip)"/><text x="815" y="45" text-anchor="middle">read</text></g>
+<g class="edge" data-k="intake-pg"><path d="M955 84V130" marker-end="url(#flow-tip)"/><text x="963" y="111" text-anchor="start">save</text></g>
+<g class="edge" data-k="status-rules"><path d="M490 162H580" marker-end="url(#flow-tip)"/><text x="535" y="155" text-anchor="middle">read</text></g>
+<g class="edge" data-k="rules-pg"><path d="M770 162H860" marker-end="url(#flow-tip)"/><text x="815" y="155" text-anchor="middle">update</text></g>
+<g class="edge" data-k="charge-gateway"><path d="M115 240V194" marker-end="url(#flow-tip)" marker-start="url(#flow-tip)"/><text x="123" y="221" text-anchor="start">charge</text></g>
+<g class="edge" data-k="charge-status"><path d="M210 262H255V178H300" marker-end="url(#flow-tip)"/><text x="262" y="224" text-anchor="start">result</text></g>
+<g class="edge" data-k="recheck-status"><path d="M395 240V194" marker-end="url(#flow-tip)"/><text x="403" y="221" text-anchor="start">late result</text></g>
+<g class="edge" data-k="pg-dash"><path d="M860 272H770" marker-end="url(#flow-tip)"/><text x="815" y="265" text-anchor="middle">counts</text></g>
+<g class="edge" data-k="pg-relay"><path d="M955 304V350" marker-end="url(#flow-tip)"/><text x="963" y="331" text-anchor="start">jobs</text></g>
+<g class="edge" data-k="relay-rabbit"><path d="M860 382H770" marker-end="url(#flow-tip)"/><text x="815" y="375" text-anchor="middle">publish</text></g>
+<g class="edge" data-k="rabbit-charge"><path d="M300 370H115V304" marker-end="url(#flow-tip)"/><text x="208" y="363" text-anchor="middle">charge</text></g>
+<g class="edge" data-k="rabbit-email"><path d="M300 394H115V460" marker-end="url(#flow-tip)"/><text x="208" y="411" text-anchor="middle">email</text></g>
+<g class="edge" data-k="rabbit-sub"><path d="M395 414V460" marker-end="url(#flow-tip)"/><text x="403" y="441" text-anchor="start">activate</text></g>
+<g class="edge" data-k="rabbit-inv"><path d="M675 414V460" marker-end="url(#flow-tip)"/><text x="683" y="441" text-anchor="start">invoice</text></g>
+<g class="edge" data-k="inv-pg"><path d="M770 492H1066V217H1050" marker-end="url(#flow-tip)"/><text x="918" y="485" text-anchor="middle">save, queue next job</text></g>
+<g class="edge" data-k="sub-pg"><path d="M395 524V541H1066V217H1050" marker-end="url(#flow-tip)"/></g>
+<g class="node ext" data-k="client"><rect x="20" y="20" width="190" height="64" rx="6"/><text class="t" x="115" y="49" text-anchor="middle">Client</text><text class="s" x="115" y="68" text-anchor="middle">sends a payment</text></g>
+<g class="node own" data-k="api"><rect x="300" y="20" width="190" height="64" rx="6"/><text class="t" x="395" y="49" text-anchor="middle">API</text><text class="s" x="395" y="68" text-anchor="middle">Fastify</text></g>
+<g class="node store" data-k="req"><rect x="580" y="20" width="190" height="64" rx="6"/><text class="t" x="675" y="49" text-anchor="middle">payments.requested</text><text class="s" x="675" y="68" text-anchor="middle">Kafka topic</text></g>
+<g class="node own" data-k="intake"><rect x="860" y="20" width="190" height="64" rx="6"/><text class="t" x="955" y="49" text-anchor="middle">Intake worker</text><text class="s" x="955" y="68" text-anchor="middle">saves up to 500 at once</text></g>
+<g class="node ext" data-k="gateway"><rect x="20" y="130" width="190" height="64" rx="6"/><text class="t" x="115" y="159" text-anchor="middle">Payment gateway</text><text class="s" x="115" y="178" text-anchor="middle">simulated</text></g>
+<g class="node store" data-k="status"><rect x="300" y="130" width="190" height="64" rx="6"/><text class="t" x="395" y="159" text-anchor="middle">payments.status</text><text class="s" x="395" y="178" text-anchor="middle">Kafka topic</text></g>
+<g class="node own" data-k="rules"><rect x="580" y="130" width="190" height="64" rx="6"/><text class="t" x="675" y="159" text-anchor="middle">Rule engine</text><text class="s" x="675" y="178" text-anchor="middle">decides what happens next</text></g>
+<g class="node store" data-k="pg"><rect x="860" y="130" width="190" height="174" rx="6"/><text class="t" x="955" y="214" text-anchor="middle">Postgres</text><text class="s" x="955" y="233" text-anchor="middle">final record and outbox</text></g>
+<g class="node own" data-k="charge"><rect x="20" y="240" width="190" height="64" rx="6"/><text class="t" x="115" y="269" text-anchor="middle">Charge worker</text><text class="s" x="115" y="288" text-anchor="middle">undici</text></g>
+<g class="node own" data-k="recheck"><rect x="300" y="240" width="190" height="64" rx="6"/><text class="t" x="395" y="269" text-anchor="middle">Recheck worker</text><text class="s" x="395" y="288" text-anchor="middle">asks the gateway again</text></g>
+<g class="node own" data-k="dash"><rect x="580" y="240" width="190" height="64" rx="6"/><text class="t" x="675" y="269" text-anchor="middle">Dashboard</text><text class="s" x="675" y="288" text-anchor="middle">live counts</text></g>
+<g class="node store" data-k="rabbit"><rect x="300" y="350" width="470" height="64" rx="6"/><text class="t" x="535" y="379" text-anchor="middle">RabbitMQ</text><text class="s" x="535" y="398" text-anchor="middle">one queue per job, with retry and dead queues</text></g>
+<g class="node own" data-k="relay"><rect x="860" y="350" width="190" height="64" rx="6"/><text class="t" x="955" y="379" text-anchor="middle">Outbox relay</text><text class="s" x="955" y="398" text-anchor="middle">moves jobs to RabbitMQ</text></g>
+<g class="node own" data-k="email"><rect x="20" y="460" width="190" height="64" rx="6"/><text class="t" x="115" y="489" text-anchor="middle">Email worker</text><text class="s" x="115" y="508" text-anchor="middle">PDF and Nodemailer</text></g>
+<g class="node own" data-k="sub"><rect x="300" y="460" width="190" height="64" rx="6"/><text class="t" x="395" y="489" text-anchor="middle">Subscription worker</text><text class="s" x="395" y="508" text-anchor="middle">activates the plan</text></g>
+<g class="node own" data-k="inv"><rect x="580" y="460" width="190" height="64" rx="6"/><text class="t" x="675" y="489" text-anchor="middle">Invoice worker</text><text class="s" x="675" y="508" text-anchor="middle">gives the next number</text></g>
+</svg></div>
+</div></section>
+
+<section class="band" id="libraries"><div class="in">
+  <h2>Libraries: what, why and how</h2>
+  <p class="lead" style="margin-bottom:34px">The project depends on ten libraries. The speeds shown were measured on the same laptop while choosing them.</p>
+  
+<article id="lib-fastify">
+  <header><h3>Fastify</h3><p>Receives payments and webhooks, and serves the dashboard</p><small>Version 5.12.10</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It adds routing, request validation, error handling and clean shutdown, and is only about 6% slower than plain Node.js. Express handled far fewer requests in the same test.</p></div><div><h4>How we use it</h4><p>Each route has a schema, so a badly formed request is refused before the payment code runs. Every API process also listens on 64 sockets for the same port, so a sudden burst of new connections is not left waiting.</p></div></div>
+    <figure class="bars"><figcaption>Payment endpoint, one process</figcaption><div><span>Plain Node.js</span><i><b style="width:100.0%"></b></i><em>37,600</em></div><div class="ours"><span>Fastify</span><i><b style="width:94.4%"></b></i><em>35,500</em></div><div><span>Express</span><i><b style="width:58.0%"></b></i><em>21,800</em></div><small>Requests per second, without Kafka or a database</small></figure>
+    <pre tabindex="0" aria-label="Code from src/roles/api.js"><code>app.post('/v1/payments', {
+  onRequest: authenticate,</code></pre>
+    <a href="src/roles/api.js">src/roles/api.js</a>
+  </div>
+</article>
+<article id="lib-kafka">
+  <header><h3>@platformatic/kafka</h3><p>Writes and reads the Kafka topics</p><small>Version 2.24.0</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>KafkaJS, the usual choice, has had no release since February 2023 and is looking for maintainers. This client is actively maintained, is pure JavaScript, and was the fastest of the three tested. It is newer, so all worker and API code reaches it through one small file.</p></div><div><h4>How we use it</h4><p>Requests made within 5 ms share one write to Kafka. Workers read in batches and confirm their position only after the work is saved.</p></div></div>
+    <figure class="bars"><figcaption>Messages sent to Kafka</figcaption><div class="ours"><span>@platformatic/kafka</span><i><b style="width:100.0%"></b></i><em>5.3 lakh</em></div><div><span>Confluent client</span><i><b style="width:25.9%"></b></i><em>1.4 lakh</em></div><div><span>KafkaJS</span><i><b style="width:24.2%"></b></i><em>1.3 lakh</em></div><small>Messages per second, mostly default settings</small></figure>
+    <pre tabindex="0" aria-label="Code from src/kafka.js"><code>acks: ProduceAcks.ALL,
+// Calls made within 5 ms share one request, which is what makes a burst cheap.
+linger: 5,</code></pre>
+    <a href="src/kafka.js">src/kafka.js</a>
+  </div>
+</article>
+<article id="lib-amqplib">
+  <header><h3>amqplib</h3><p>Publishes and reads RabbitMQ jobs</p><small>Version 2.4.5</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It is a long-standing Node.js client for RabbitMQ and gives direct control over confirmations, acknowledgements and how many jobs a worker holds. All of those are needed to lose nothing.</p></div><div><h4>How we use it</h4><p>Messages are saved to disk and confirmed by RabbitMQ. “Mandatory” means a message that no queue accepts is reported as an error and not dropped.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/rabbit.js"><code>persistent: true, mandatory: true, messageId, contentType: 'application/json',</code></pre>
+    <a href="src/rabbit.js">src/rabbit.js</a>
+  </div>
+</article>
+<article id="lib-pg">
+  <header><h3>pg</h3><p>Talks to Postgres</p><small>Version 8.23.1</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It is the standard Postgres client for Node.js. We write the SQL ourselves, without an ORM, because the speed comes from sending whole batches in one statement.</p></div><div><h4>How we use it</h4><p>Lists are sent as arrays and unpacked inside Postgres. Several relays can share the outbox because each skips the rows another has locked.</p></div></div>
+    <figure class="bars"><figcaption>Database work for complete payments</figcaption><div class="ours"><span>500 per batch</span><i><b style="width:100.0%"></b></i><em>19,500</em></div><div><span>One at a time</span><i><b style="width:3.3%"></b></i><em>650</em></div><small>Payments per second, 4 CPUs and 1.5 GB</small></figure>
+    <pre tabindex="0" aria-label="Code from src/roles/relay.js"><code>text: 'select id, job, items from outbox order by id limit 20 for update skip locked',</code></pre>
+    <a href="src/roles/relay.js">src/roles/relay.js</a>
+  </div>
+</article>
+<article id="lib-ajv">
+  <header><h3>Ajv</h3><p>Checks messages read from Kafka</p><small>Version 8.21.0</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>The project uses plain JavaScript, so nothing checks data shapes at build time. Ajv turns a JSON Schema into a fast checking function. Fastify uses the same library for requests.</p></div><div><h4>How we use it</h4><p>A message that does not fit its schema goes to the payments.dead topic with the reason, and the rest of the batch continues.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/schemas.js"><code>export const isPaymentRequested = ajv.compile(object({</code></pre>
+    <a href="src/schemas.js">src/schemas.js</a>
+  </div>
+</article>
+<article id="lib-undici">
+  <header><h3>undici</h3><p>Calls the payment gateway</p><small>Version 8.14.1</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It is the HTTP client behind the fetch function in Node.js. Used directly, it lets us keep a fixed pool of open connections and set time limits.</p></div><div><h4>How we use it</h4><p>Up to 128 connections per process are reused, and a call that gets no answer in 10 seconds is retried later. The load test uses it to send its requests too.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/gateway.js"><code>const http = new Pool(origin, { connections: config.gateway.connections, headersTimeout: 10_000, bodyTimeout: 10_000 });</code></pre>
+    <a href="src/gateway.js">src/gateway.js</a>
+  </div>
+</article>
+<article id="lib-pdfkit">
+  <header><h3>PDFKit</h3><p>Draws the invoice</p><small>Version 0.21.0</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It draws a PDF directly in JavaScript. The common alternative, printing a web page with a hidden browser, needs far more memory per invoice.</p></div><div><h4>How we use it</h4><p>The invoice is drawn when it is needed and never stored, because its database row never changes. Names in Hindi or Telugu need an extra font, which is not included yet.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/pdf-worker.js"><code>doc.font('Helvetica-Bold').fontSize(20).text(invoice.tenantName);</code></pre>
+    <a href="src/pdf-worker.js">src/pdf-worker.js</a>
+  </div>
+</article>
+<article id="lib-piscina">
+  <header><h3>Piscina</h3><p>Runs PDF drawing on separate threads</p><small>Version 5.4.0</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>Node.js does one thing at a time per thread. Without this, drawing PDFs would hold up everything else in the process.</p></div><div><h4>How we use it</h4><p>It keeps a small group of threads and hands each one an invoice. The API draws at most one at a time, and answers “try again” if 100 are already waiting.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/invoices.js"><code>const pool = new Piscina({
+  filename: new URL('./pdf-worker.js', import.meta.url).href,</code></pre>
+    <a href="src/invoices.js">src/invoices.js</a>
+  </div>
+</article>
+<article id="lib-nodemailer">
+  <header><h3>Nodemailer</h3><p>Sends the emails</p><small>Version 11.4.1</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It is the standard email library for Node.js, is actively maintained, and works with any SMTP provider. It also protects against harmful text in email headers.</p></div><div><h4>How we use it</h4><p>Five connections per process stay open and are reused. In this demo the emails go to a local test inbox, never to a real address.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/roles/emails.js"><code>pool: true, host: config.smtp.host, port: config.smtp.port, ignoreTLS: true,</code></pre>
+    <a href="src/roles/emails.js">src/roles/emails.js</a>
+  </div>
+</article>
+<article id="lib-pino">
+  <header><h3>Pino</h3><p>Writes the logs</p><small>Version 10.4.0</small></header>
+  <div class="body">
+    <div class="pair"><div><h4>Why we chose it</h4><p>It writes one line of JSON per event at very low cost, which matters when many processes log during a burst.</p></div><div><h4>How we use it</h4><p>Failures are logged once per batch, with the reason and a count, so a big problem does not flood the log.</p></div></div>
+    
+    <pre tabindex="0" aria-label="Code from src/log.js"><code>export const log = pino({ level: config.logLevel, base: { pid: process.pid } });</code></pre>
+    <a href="src/log.js">src/log.js</a>
+  </div>
+</article>
+  <article id="lib-own">
+    <header><h3>Our own rule engine</h3><p>Decides what happens after a status change</p><small>No library</small></header>
+    <div class="body">
+      <div class="pair"><div><h4>Why we wrote it</h4><p>We tested json-rules-engine first. Our rules are simple comparisons, and turning them into plain functions was several hundred times faster.</p></div><div><h4>How we use it</h4><p>Each tenant’s rules are JSON in Postgres, so behaviour changes without a new release. Only a fixed list of comparisons and actions is allowed, so a rule can never run code.</p></div></div>
+      <figure class="bars"><figcaption>Rules checked</figcaption><div class="ours"><span>Our rule engine</span><i><b style="width:100.0%"></b></i><em>3.4 crore</em></div><div><span>json-rules-engine</span><i><b style="width:0.4%"></b></i><em>43,000</em></div><small>Checks per second, one thread</small></figure>
+      <pre tabindex="0" aria-label="Example rule"><code>{ "when": { "status": "SUCCESS" }, "then": [{ "job": "subscription.activate" }] }</code></pre>
+      <a href="src/rules.js">src/rules.js</a>
+    </div>
+  </article>
+</div></section>
+
+<section class="band white" id="services"><div class="in">
+  <h2>Services behind the code</h2>
+  <dl><div><dt>Node.js<small>22.22 or newer, 24 in the containers</small></dt><dd>Runs the API and every worker. Most of the work is waiting for other services, which Node.js handles well with little memory.</dd></div><div><dt>Apache Kafka<small>3.9.1</small></dt><dd>Holds events: a payment was requested, its status changed. It absorbs bursts, keeps the order for each payment, and keeps events for 7 days.</dd></div><div><dt>RabbitMQ<small>4</small></dt><dd>Holds jobs: charge, activate, create an invoice, send an email. It gives every job its own delayed retries and a dead queue.</dd></div><div><dt>Postgres<small>17</small></dt><dd>Holds the final record. Its transactions, unique keys and row-level security do the work of keeping data correct and tenants apart.</dd></div><div><dt>Mailpit<small>1.35.1</small></dt><dd>A local inbox that catches every email, so the demo never writes to a real person.</dd></div><div><dt>Docker Compose</dt><dd>Starts all of it with one command, with memory limits and on ports that avoid other projects.</dd></div></dl>
+</div></section>
+
+<section class="band" id="results"><div class="in">
+  <h2>Results and limits</h2>
+  <table><thead><tr><th scope="col">From the first request</th><th scope="col">1 lakh</th><th scope="col">1 lakh with crashes</th><th scope="col">10 lakh</th></tr></thead>
+  <tbody><tr><td>All requests accepted</td><td>13.4 s</td><td>20.1 s</td><td>137.1 s</td></tr><tr><td>All payments charged</td><td>19.3 s</td><td>51.1 s</td><td>202.2 s</td></tr><tr><td>All invoices created</td><td>30.1 s</td><td>61.5 s</td><td>210.1 s</td></tr><tr><td>All emails sent</td><td>67.5 s</td><td>98.8 s</td><td>712.9 s</td></tr><tr><td>Payments lost</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Customers billed twice</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Emails sent more than once</td><td>0</td><td>72</td><td>0</td></tr></tbody></table>
+  <div class="cols" style="margin-top:34px">
+    <div><h3>What was tested</h3><ul class="plain"><li>In the crash run, the API, workers and mailer were killed, and Kafka, RabbitMQ and Postgres were restarted, all during the burst.</li><li>The whole app also ran correctly in one process with 1 CPU and 512 MB, with 30,000 payments.</li><li>45 automated tests cover the rules, queues, workers, tenant separation and the full payment path.</li></ul></div>
+    <div><h3>What is not proven</h3><ul class="plain"><li>It ran on one laptop. Several machines have not been tested.</li><li>The requests came over 3,000 reused connections, not lakhs of separate ones.</li><li>There is one copy each of Kafka, RabbitMQ and Postgres. Production needs more of each, a real gateway and mail provider, and a login for the dashboard.</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band deep" id="run"><div class="in">
+  <h2>Run it</h2>
+  <div class="cols" style="margin-top:18px">
+    <div><p>You need Docker and Node.js 22.22 or newer. The setup command starts everything and checks it.</p>
+    <pre tabindex="0" aria-label="Setup commands"><code>npm install
+npm run setup
+npm run load -- --count=20000</code></pre></div>
+    <div><p>With the app running, open the <a href="http://127.0.0.1:4101">live dashboard</a> and the <a href="http://127.0.0.1:8035">test inbox</a>, then send a burst and watch it drain.</p>
+    <p>More detail: <a href="README.md">README.md</a> for every command, <a href="decisions.md">decisions.md</a> for the reasons behind each choice, and the <a href="evidence/">evidence</a> folder for the full test output.</p></div>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+  // Each step: title, text, and the parts of the diagram it uses.
+  const FLOWS = {
+ "success": [
+  [
+   "The request arrives",
+   "The API checks the tenant’s key, its rate limit and the request body. It takes the price from the tenant’s plan, never from the caller. The payment ID is calculated from the tenant and the idempotency key, so a repeated request always gets the same ID.",
+   "client api client-api"
+  ],
+  [
+   "Kafka confirms, then the client gets 202",
+   "The API answers only after Kafka has confirmed the message. If Kafka is down, the client gets a 503 and can safely send the same request again.",
+   "api req api-req"
+  ],
+  [
+   "The payment is saved",
+   "The intake worker saves up to 500 payments with one database statement. The same statement writes their charge jobs to the outbox table, so a payment never exists without its job.",
+   "req intake pg req-intake intake-pg"
+  ],
+  [
+   "The job moves to RabbitMQ",
+   "The relay publishes jobs from the outbox and deletes them only after RabbitMQ confirms. If RabbitMQ is down, the jobs wait safely in Postgres.",
+   "pg relay rabbit pg-relay relay-rabbit"
+  ],
+  [
+   "The gateway is asked to charge",
+   "The charge worker calls the gateway with the payment ID as its idempotency key, so a repeat cannot bill twice. The answer goes to Kafka as a status event.",
+   "rabbit charge gateway status rabbit-charge charge-gateway charge-status"
+  ],
+  [
+   "The rule engine sees SUCCESS",
+   "It locks the payment, checks that the change is allowed and runs the tenant’s rules. The new status and the follow-up jobs are saved in one transaction.",
+   "status rules pg status-rules rules-pg"
+  ],
+  [
+   "Subscription, then invoice",
+   "The subscription worker activates the plan and queues the invoice job. The invoice worker then gives the next number for that tenant, with no gaps. Database keys allow only one of each per payment.",
+   "pg relay rabbit sub inv pg-relay relay-rabbit rabbit-sub rabbit-inv sub-pg inv-pg"
+  ],
+  [
+   "The invoice is emailed",
+   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It records each email it has sent, so a repeated job is skipped.",
+   "rabbit email rabbit-email"
+  ]
+ ],
+ "failed": [
+  [
+   "The request arrives",
+   "The API checks the tenant’s key, its rate limit and the request body. It takes the price from the tenant’s plan, never from the caller. The payment ID is calculated from the tenant and the idempotency key, so a repeated request always gets the same ID.",
+   "client api client-api"
+  ],
+  [
+   "Kafka confirms, then the client gets 202",
+   "The API answers only after Kafka has confirmed the message. If Kafka is down, the client gets a 503 and can safely send the same request again.",
+   "api req api-req"
+  ],
+  [
+   "The payment is saved",
+   "The intake worker saves up to 500 payments with one database statement. The same statement writes their charge jobs to the outbox table, so a payment never exists without its job.",
+   "req intake pg req-intake intake-pg"
+  ],
+  [
+   "The job moves to RabbitMQ",
+   "The relay publishes jobs from the outbox and deletes them only after RabbitMQ confirms. If RabbitMQ is down, the jobs wait safely in Postgres.",
+   "pg relay rabbit pg-relay relay-rabbit"
+  ],
+  [
+   "The gateway is asked to charge",
+   "The charge worker calls the gateway with the payment ID as its idempotency key, so a repeat cannot bill twice. The answer goes to Kafka as a status event.",
+   "rabbit charge gateway status rabbit-charge charge-gateway charge-status"
+  ],
+  [
+   "The rule engine sees FAILED",
+   "The payment is marked as failed with the gateway’s reason. The tenant’s rule asks for an email. No subscription or invoice is created.",
+   "status rules pg status-rules rules-pg"
+  ],
+  [
+   "The customer is told",
+   "The email explains that the payment did not go through. If the gateway later reports a success for this payment, it is flagged for a person and not applied automatically.",
+   "pg relay rabbit email pg-relay relay-rabbit rabbit-email"
+  ]
+ ],
+ "pending": [
+  [
+   "The request arrives",
+   "The API checks the tenant’s key, its rate limit and the request body. It takes the price from the tenant’s plan, never from the caller. The payment ID is calculated from the tenant and the idempotency key, so a repeated request always gets the same ID.",
+   "client api client-api"
+  ],
+  [
+   "Kafka confirms, then the client gets 202",
+   "The API answers only after Kafka has confirmed the message. If Kafka is down, the client gets a 503 and can safely send the same request again.",
+   "api req api-req"
+  ],
+  [
+   "The payment is saved",
+   "The intake worker saves up to 500 payments with one database statement. The same statement writes their charge jobs to the outbox table, so a payment never exists without its job.",
+   "req intake pg req-intake intake-pg"
+  ],
+  [
+   "The job moves to RabbitMQ",
+   "The relay publishes jobs from the outbox and deletes them only after RabbitMQ confirms. If RabbitMQ is down, the jobs wait safely in Postgres.",
+   "pg relay rabbit pg-relay relay-rabbit"
+  ],
+  [
+   "The gateway is asked to charge",
+   "The charge worker calls the gateway with the payment ID as its idempotency key, so a repeat cannot bill twice. The answer goes to Kafka as a status event.",
+   "rabbit charge gateway status rabbit-charge charge-gateway charge-status"
+  ],
+  [
+   "The rule engine sees PENDING",
+   "The payment is saved as pending and given a time for its next check. A tenant can add a rule that emails the customer at this point.",
+   "status rules pg status-rules rules-pg"
+  ],
+  [
+   "The webhook arrives",
+   "The gateway calls the API when it knows the result. The API checks the signature and its age, then writes the event to the same Kafka topic as before.",
+   "gateway api status gateway-api api-status"
+  ],
+  [
+   "If no webhook comes",
+   "The recheck worker asks the gateway itself and waits longer after each try. After eight tries it flags the payment for a person.",
+   "recheck status recheck-status"
+  ],
+  [
+   "The same rules run again",
+   "The result is now SUCCESS, so the payment follows the normal path. Pending payments need no special code.",
+   "status rules pg status-rules rules-pg"
+  ],
+  [
+   "Subscription, then invoice",
+   "The subscription worker activates the plan and queues the invoice job. The invoice worker then gives the next number for that tenant, with no gaps. Database keys allow only one of each per payment.",
+   "pg relay rabbit sub inv pg-relay relay-rabbit rabbit-sub rabbit-inv sub-pg inv-pg"
+  ],
+  [
+   "The invoice is emailed",
+   "The email worker draws the PDF on a separate thread, attaches it and sends the email. It records each email it has sent, so a repeated job is skipped.",
+   "rabbit email rabbit-email"
+  ]
+ ],
+ "crash": [
+  [
+   "Kafka is down",
+   "The API cannot confirm the message, so it answers 503 and does not pretend to accept. The client repeats the request with the same key and still gets one payment.",
+   "client api req client-api api-req"
+  ],
+  [
+   "A worker dies halfway",
+   "Its place in Kafka moves forward only after the work is saved. After about 10 seconds another worker takes over and repeats the unfinished batch. Keys in Postgres ignore what is already there.",
+   "req intake pg req-intake intake-pg"
+  ],
+  [
+   "RabbitMQ is down",
+   "New jobs stay in the outbox table. The relay reconnects and continues where it stopped.",
+   "pg relay rabbit pg-relay relay-rabbit"
+  ],
+  [
+   "The gateway is down",
+   "The job waits 5 seconds, then 30 seconds, then 5 minutes, and keeps trying for as long as the outage lasts. A real refusal gets three more attempts and then goes to a dead queue for a person to look at.",
+   "rabbit charge gateway rabbit-charge charge-gateway"
+  ],
+  [
+   "The same webhook comes twice",
+   "SUCCESS is final, so the second one changes nothing.",
+   "gateway api status rules gateway-api api-status status-rules"
+  ],
+  [
+   "An email worker dies",
+   "This is the one step that can repeat. If the worker dies after sending but before recording it, the customer gets the email twice. In the crash test that was 72 of 1,02,056 emails.",
+   "rabbit email rabbit-email"
+  ]
+ ]
+};
+  const $ = (id) => document.getElementById(id);
+  const parts = [...$('flow').querySelectorAll('[data-k]')];
+  const scroller = $('flow').parentElement;
+  let flow = 'success';
+  let at = 0;
+  const show = () => {
+    const steps = FLOWS[flow];
+    const [title, text, used] = steps[at];
+    const on = new Set(used.split(' '));
+    $('count').textContent = 'Step ' + (at + 1) + ' of ' + steps.length;
+    $('title').textContent = title;
+    $('text').textContent = text;
+    $('back').disabled = at === 0;
+    $('next').textContent = at === steps.length - 1 ? 'Start again' : 'Next step';
+    for (const part of parts) part.classList.toggle('on', on.has(part.dataset.k));
+    for (const tab of $('tabs').children) tab.setAttribute('aria-pressed', tab.dataset.flow === flow);
+    // On a small screen, bring the highlighted boxes into view.
+    const boxes = parts.filter((p) => p.matches('.node.on')).map((p) => p.getBoundingClientRect());
+    const middle = (Math.min(...boxes.map((b) => b.left)) + Math.max(...boxes.map((b) => b.right))) / 2;
+    const frame = scroller.getBoundingClientRect();
+    scroller.scrollLeft += middle - (frame.left + frame.width / 2);
+  };
+  $('flow').classList.add('live');
+  $('tabs').addEventListener('click', ({ target }) => {
+    if (!target.dataset.flow) return;
+    flow = target.dataset.flow;
+    at = 0;
+    show();
+  });
+  $('back').addEventListener('click', () => { at -= 1; show(); });
+  $('next').addEventListener('click', () => { at = (at + 1) % FLOWS[flow].length; show(); });
+  show();
+}
+</script>
+</body>
+</html>
